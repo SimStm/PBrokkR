@@ -47,7 +47,7 @@ def main():
 
     on_height = pipeline.run_array(Params(**dict(preset, output_prefix="FoamMat")), awp_asset)
     pipeline.write_outputs(on_height, os.path.join(out_dir, "pbrgen_on_awp_height"), Params(output_prefix="FoamMat"))
-    rows.append(("pbrgen foam_mat on AWPFoamMatHeight.png (offset_blend, OpenGL)",
+    rows.append(("pbrgen foam_mat on AWPFoamMatHeight.png (seam_mode none, OpenGL)",
                  {"height": on_height["height"], "normal": on_height["normal"], "ao": on_height["ao"],
                   "lit 2x2": lit_preview(on_height["normal"], on_height["ao"])}))
 

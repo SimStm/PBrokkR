@@ -61,7 +61,7 @@ def test_set_overrides_land_in_params_json():
         assert saved["smoothness_enabled"] is True
         assert saved["normal_convention"] == "directx"
         assert saved["resize"] == 64
-        assert saved["seam_mode"] == "offset_blend"  # from the foam_mat preset
+        assert saved["seam_mode"] == "none"  # from the foam_mat preset
         assert saved["output_prefix"] == "bumps"     # presets do not name outputs
         assert os.path.isfile(os.path.join(out_dir, "bumps_Smoothness.png"))
         assert io.load_image(os.path.join(out_dir, "bumps_Height.png")).shape == (64, 64)

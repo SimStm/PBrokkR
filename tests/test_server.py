@@ -69,7 +69,7 @@ def test_params_and_presets_endpoints():
         status, listing = get_json(base, "/api/presets")
         assert status == 200 and listing["presets"] == ["default", "foam_mat"]
         status, preset = get_json(base, "/api/presets/foam_mat")
-        assert status == 200 and preset["params"]["seam_mode"] == "offset_blend"
+        assert status == 200 and preset["params"]["seam_mode"] == "none"
         assert get_json(base, "/api/presets/nope")[0] == 404
         assert get_json(base, "/api/presets/..%2Fx")[0] in (400, 404)
         status, saved = get_json(base, "/api/presets/mine", {"params": {"normal_strength": 5}})

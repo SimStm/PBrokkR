@@ -108,7 +108,8 @@ pipeline.write_outputs(maps, "out/rock", p)
 | --- | --- |
 | `default` | a height map with the default settings |
 | `photo_rock` | a photo or albedo of rock and ground: photo input, offset_blend, albedo export, crevices |
-| `foam_mat` | soft lumpy heights like the AWP foam mat: offset_blend, wider AO and curvature radii |
+| `foam_mat` | soft lumpy heights like the AWP foam mat: no seam pass (the input already tiles), wider AO and curvature radii |
+| `foam_mat_seam` | `foam_mat` plus `seam_mode=offset_blend`, for foam sources that do not tile yet |
 | `from_normal` | integrate an OpenGL normal map into height |
 | `synthetic_smooth` | broad smooth heights that need a strong normal |
 

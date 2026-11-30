@@ -5,7 +5,7 @@
   "input_channel": "luma",
   "input_normal_convention": "opengl",
   "albedo_enabled": false,
-  "seam_mode": "offset_blend",
+  "seam_mode": "none",
   "seam_target": "source",
   "seam_blend_width": 0.25,
   "seam_mask_softness": 1.0,
