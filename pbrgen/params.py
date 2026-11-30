@@ -6,6 +6,8 @@ actual image width, so a preset gives the same look at 512, 1024 or 4096.
 import json
 from dataclasses import MISSING, asdict, dataclass, field, fields
 
+from .param_help import AFFECTS, AFFECTS_BY_GROUP, HELP
+
 
 def _p(default, doc, choices=None):
     metadata = {"doc": doc}
@@ -241,13 +243,22 @@ def defaults():
     return Params()
 
 
+def affects_of(key):
+    """Output maps a parameter changes (see param_help.AFFECTS)."""
+    return list(AFFECTS.get(key) or AFFECTS_BY_GROUP.get(group_of(key), ()))
+
+
 def describe():
-    """{key: {"default", "doc", "choices", "type", "group", "range"}} for every parameter (CLI listing, web UI)."""
+    """Every parameter: {key: {"default", "doc", "help_en", "help_pt", "tip_en", "tip_pt", "affects", "choices",
+    "type", "group", "range"}}. The one source for `pbrgen params` and the web UI; help_en is the field doc."""
     out = {}
     for f in fields(Params):
         default = f.default if f.default is not MISSING else f.default_factory()
-        out[f.name] = {"default": default, "doc": f.metadata["doc"], "choices": f.metadata.get("choices"),
-                       "type": type_name(f.name), "group": group_of(f.name), "range": RANGES.get(f.name)}
+        help_pt, tip_pt, tip_en = HELP[f.name]
+        out[f.name] = {"default": default, "doc": f.metadata["doc"], "help_en": f.metadata["doc"],
+                       "help_pt": help_pt, "tip_en": tip_en, "tip_pt": tip_pt, "affects": affects_of(f.name),
+                       "choices": f.metadata.get("choices"), "type": type_name(f.name), "group": group_of(f.name),
+                       "range": RANGES.get(f.name)}
     return out
 
 

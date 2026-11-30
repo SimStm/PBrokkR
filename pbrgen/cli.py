@@ -1,13 +1,16 @@
 """Command line interface.
 
-    pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--kind height|photo|normal] [--size N]
-                    [--sheet]
-    pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--kind ...] [--size N] [--sheet]
-    pbrgen params [--json]
-    pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--force]
+    pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
+                    [--kind height|photo|normal] [--size N] [--sheet]
+    pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
+    pbrgen params [--json] [--lang en|pt]
+    pbrgen macros
+    pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
     pbrgen serve [--port 8765] [--open]
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
+--macro applies a simple-mode macro (see pbrgen/macros.py and `pbrgen macros`), the same as the web UI's simple
+mode: preset, then --set, then the macros, then --set again, so an explicit --set wins over a macro.
 Every run writes <prefix>_params.json next to its outputs: the exact parameters used, itself a preset, so
 `pbrgen generate INPUT -p <prefix>_params.json` reproduces the run.
 
@@ -22,7 +25,7 @@ import time
 import typing
 from dataclasses import fields
 
-from . import __version__, pipeline
+from . import __version__, macros as macro_lib, pipeline
 from .params import Params, describe, save_json
 from .sheet import contact_sheet
 
@@ -83,6 +86,20 @@ def parse_overrides(pairs):
     return overrides
 
 
+def parse_macros(pairs):
+    values = {}
+    for pair in pairs or []:
+        if "=" not in pair:
+            raise UsageError(f"--macro expects NAME=VALUE, got '{pair}'")
+        name, value = pair.split("=", 1)
+        name = name.strip().replace("-", "_")
+        try:
+            values[name] = macro_lib.parse_value(name, value)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from None
+    return values
+
+
 def resolve_preset_path(name_or_path):
     candidates = [name_or_path, os.path.join(PRESETS_DIR, name_or_path),
                   os.path.join(PRESETS_DIR, name_or_path + ".json")]
@@ -107,10 +124,17 @@ def load_preset_dict(name_or_path):
     return data
 
 
-def build_params(preset=None, overrides=None, default_prefix=None):
-    """Defaults <- preset <- overrides. The prefix falls back to default_prefix if neither sets it."""
+def build_params(preset=None, overrides=None, default_prefix=None, macros=None):
+    """Defaults <- preset <- overrides <- macros <- overrides. The prefix falls back to default_prefix if neither
+    the preset nor the overrides set it."""
     data = load_preset_dict(preset)
     data.update(overrides or {})
+    if macros:
+        try:
+            base = Params.from_dict(data).to_dict()
+        except (KeyError, ValueError, TypeError) as exc:
+            raise UsageError(f"invalid parameters: {exc.args[0] if exc.args else exc}") from None
+        data = macro_lib.effective_params(base, overrides, macros)
     # The default prefix "Texture" in a preset means "not chosen": name the outputs after the input instead.
     if default_prefix and data.get("output_prefix", Params.output_prefix) == Params.output_prefix:
         data["output_prefix"] = default_prefix
@@ -166,7 +190,7 @@ def generate_one(input_path, params, out_dir, sheet=False, out=None):
 
 def cmd_generate(args):
     stem = os.path.splitext(os.path.basename(args.input))[0]
-    params = build_params(args.preset, _common_overrides(args), default_prefix=stem)
+    params = build_params(args.preset, _common_overrides(args), default_prefix=stem, macros=parse_macros(args.macro))
     out_dir = args.out or os.path.join("out", stem)
     generate_one(args.input, params, out_dir, args.sheet)
     return 0
@@ -185,12 +209,13 @@ def cmd_batch(args):
     if not inputs:
         raise UsageError(f"no images match '{args.inputs}'")
     overrides = _common_overrides(args)
+    macros = parse_macros(args.macro)
     failures = 0
     start = time.perf_counter()
     for path in inputs:
         stem = os.path.splitext(os.path.basename(path))[0]
         # Each input gets its own prefix so outputs never collide in the shared out_dir.
-        params = build_params(args.preset, dict(overrides, output_prefix=stem))
+        params = build_params(args.preset, dict(overrides, output_prefix=stem), macros=macros)
         try:
             generate_one(path, params, args.out, args.sheet)
         except UsageError as exc:
@@ -205,10 +230,26 @@ def cmd_params(args):
     if args.json:
         print(json.dumps(info, indent=2, default=list))
         return 0
+    lang = args.lang
+    if hasattr(sys.stdout, "reconfigure"):  # Portuguese help on a cp1252 Windows console
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
     for key, entry in info.items():
         choices = f"  {{{', '.join(str(c) for c in entry['choices'])}}}" if entry["choices"] else ""
-        print(f"{key} = {json.dumps(entry['default'])}{choices}")
-        print(f"    {entry['doc']}")
+        typical = f"  [{entry['range'][0]} .. {entry['range'][1]}]" if entry["range"] else ""
+        print(f"{key} = {json.dumps(entry['default'])}{choices}{typical}")
+        print(f"    {entry['help_' + lang]}")
+        print(f"    {'dica' if lang == 'pt' else 'tip'}: {entry['tip_' + lang]}")
+        print(f"    {'afeta' if lang == 'pt' else 'affects'}: {', '.join(entry['affects'])}")
+    return 0
+
+
+def cmd_macros(args):
+    for name, (kind, low, high, neutral) in macro_lib.MACROS.items():
+        span = "on/off" if kind == "bool" else f"{low} .. {high}"
+        print(f"{name:<13} {span:<12} neutral {json.dumps(neutral)}")
     return 0
 
 
@@ -220,7 +261,7 @@ def cmd_preset_new(args):
     if os.path.exists(path) and not args.force:
         raise UsageError(f"preset exists: {path} (use --force to overwrite)")
     overrides = parse_overrides(args.set)
-    params = build_params(args.from_preset, overrides)
+    params = build_params(args.from_preset, overrides, macros=parse_macros(args.macro))
     data = params.to_dict()
     if "output_prefix" not in overrides:
         data.pop("output_prefix")  # a preset is for many inputs: outputs are named after each input
@@ -246,6 +287,8 @@ def _add_run_options(parser):
     parser.add_argument("-o", "--out", help="output directory (generate: default out/<input name>)")
     parser.add_argument("--set", action="append", metavar="KEY=VALUE",
                         help="override a parameter; repeatable; lists as comma-separated numbers")
+    parser.add_argument("--macro", action="append", metavar="NAME=VALUE",
+                        help="apply a simple-mode macro (see `pbrgen macros`); repeatable")
     parser.add_argument("--kind", choices=("height", "photo", "normal"), help="shortcut for --set input_kind=...")
     parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
     parser.add_argument("--sheet", action="store_true", help="also write a labelled contact sheet")
@@ -270,7 +313,11 @@ def build_parser():
 
     params_cmd = commands.add_parser("params", help="list every parameter with default, choices and doc")
     params_cmd.add_argument("--json", action="store_true")
+    params_cmd.add_argument("--lang", choices=("en", "pt"), default="en", help="language of the help text")
     params_cmd.set_defaults(handler=cmd_params)
+
+    macros_cmd = commands.add_parser("macros", help="list the simple-mode macros (--macro NAME=VALUE)")
+    macros_cmd.set_defaults(handler=cmd_macros)
 
     preset = commands.add_parser("preset", help="manage presets")
     preset_commands = preset.add_subparsers(dest="preset_command", required=True)
@@ -278,6 +325,7 @@ def build_parser():
     preset_new.add_argument("name")
     preset_new.add_argument("--from", dest="from_preset", help="start from this preset instead of the defaults")
     preset_new.add_argument("--set", action="append", metavar="KEY=VALUE")
+    preset_new.add_argument("--macro", action="append", metavar="NAME=VALUE")
     preset_new.add_argument("--force", action="store_true", help="overwrite an existing preset")
     preset_new.set_defaults(handler=cmd_preset_new)
 
