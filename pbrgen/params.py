@@ -161,7 +161,80 @@ class Params:
         unknown = sorted(set(data) - known)
         if unknown:
             raise KeyError(f"unknown parameter(s): {unknown}")
-        return cls(**data).validate()
+        return cls(**{key: _coerce(key, value) for key, value in data.items()}).validate()
+
+
+_TYPES = {"int": int, "float": float, "bool": bool, "str": str, "list": list}
+
+
+def type_name(key):
+    hint = {f.name: f.type for f in fields(Params)}[key]
+    return hint if isinstance(hint, str) else hint.__name__
+
+
+def _coerce(key, value):
+    """JSON from a UI may send 4 for a float or 512.0 for an int: convert to the field's type, refuse the rest."""
+    kind = type_name(key)
+    try:
+        if kind == "bool" and isinstance(value, bool):
+            return value
+        if kind == "int" and isinstance(value, (int, float)) and not isinstance(value, bool)                 and float(value).is_integer():
+            return int(value)
+        if kind == "float" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        if kind == "str" and isinstance(value, str):
+            return value
+        if kind == "list" and isinstance(value, (list, tuple)):
+            return [float(v) for v in value]
+    except (TypeError, ValueError):
+        pass
+    raise ValueError(f"{key} = {value!r}; expected {kind}")
+
+
+# UI grouping, in display order: the first prefix that matches a key wins.
+GROUPS = (
+    ("General", ("reference_size", "resize", "output_prefix")),
+    ("Input", ("input_", "albedo_")),
+    ("Seam", ("seam_",)),
+    ("Photo", ("photo_",)),
+    ("Height", ("height_",)),
+    ("Normal", ("normal_",)),
+    ("AO", ("ao_",)),
+    ("Curvature", ("curvature_",)),
+    ("Cavity", ("cavity_",)),
+    ("Roughness", ("roughness_", "smoothness_")),
+    ("Mask", ("mask_",)),
+    ("Pack", ("metallic", "pack_")),
+)
+
+# Suggested slider ranges (min, max, step) for numeric parameters. Values outside are still accepted.
+RANGES = {
+    "reference_size": (0, 4096, 256), "resize": (0, 4096, 256),
+    "seam_blend_width": (0.0, 0.5, 0.01), "seam_mask_softness": (0.0, 1.0, 0.05),
+    "photo_delight_sigma": (0.0, 512.0, 4.0), "photo_local_contrast_sigma": (2.0, 256.0, 2.0),
+    "photo_local_contrast": (0.0, 1.0, 0.05), "photo_octaves": (1, 10, 1), "photo_base_sigma": (0.5, 8.0, 0.25),
+    "photo_weight_micro": (0.0, 2.0, 0.05), "photo_weight_fine": (0.0, 2.0, 0.05),
+    "photo_weight_medium": (0.0, 2.0, 0.05), "photo_weight_large": (0.0, 2.0, 0.05),
+    "photo_crevice_strength": (0.0, 3.0, 0.05), "photo_crevice_radius": (1.0, 12.0, 1.0),
+    "height_highpass": (0.0, 512.0, 4.0), "height_blur": (0.0, 16.0, 0.25),
+    "height_low_percentile": (0.0, 20.0, 0.5), "height_high_percentile": (80.0, 100.0, 0.5),
+    "height_levels_low": (0.0, 1.0, 0.01), "height_levels_high": (0.0, 1.0, 0.01),
+    "height_contrast": (0.1, 4.0, 0.05), "height_gamma": (0.2, 4.0, 0.05),
+    "normal_strength": (0.0, 40.0, 0.25),
+    "ao_strength": (0.0, 10.0, 0.1), "ao_power": (0.2, 4.0, 0.05),
+    "curvature_strength": (0.0, 40.0, 0.5), "cavity_radius": (0.5, 16.0, 0.5), "cavity_strength": (0.0, 60.0, 0.5),
+    "roughness_min": (0.0, 1.0, 0.01), "roughness_max": (0.0, 1.0, 0.01),
+    "roughness_cavity_weight": (0.0, 2.0, 0.05), "roughness_curvature_weight": (0.0, 2.0, 0.05),
+    "roughness_height_weight": (0.0, 2.0, 0.05), "roughness_contrast": (0.1, 4.0, 0.05),
+    "mask_coverage": (0.0, 1.0, 0.01), "mask_softness": (0.001, 0.2, 0.001), "metallic": (0.0, 1.0, 0.01),
+}
+
+
+def group_of(key):
+    for group, prefixes in GROUPS:
+        if any(key == p or (p.endswith("_") and key.startswith(p)) for p in prefixes):
+            return group
+    return "Other"
 
 
 def defaults():
@@ -169,11 +242,12 @@ def defaults():
 
 
 def describe():
-    """{key: {"default", "doc", "choices"}} for every parameter, e.g. for generating a UI later."""
+    """{key: {"default", "doc", "choices", "type", "group", "range"}} for every parameter (CLI listing, web UI)."""
     out = {}
     for f in fields(Params):
         default = f.default if f.default is not MISSING else f.default_factory()
-        out[f.name] = {"default": default, "doc": f.metadata["doc"], "choices": f.metadata.get("choices")}
+        out[f.name] = {"default": default, "doc": f.metadata["doc"], "choices": f.metadata.get("choices"),
+                       "type": type_name(f.name), "group": group_of(f.name), "range": RANGES.get(f.name)}
     return out
 
 

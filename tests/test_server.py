@@ -1,0 +1,141 @@
+"""Web app API tests: a real server on a free port in a thread. Run with pytest or `python tests/test_server.py`."""
+import base64
+import contextlib
+import io as std_io
+import json
+import os
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from pbrgen import cli, io, server, synthetic  # noqa: E402
+
+
+@contextlib.contextmanager
+def running_server():
+    with tempfile.TemporaryDirectory() as tmp:
+        presets = os.path.join(tmp, "presets")
+        os.makedirs(presets)
+        for name in ("default", "foam_mat"):
+            with open(os.path.join(ROOT, "presets", name + ".json"), "rb") as src, \
+                    open(os.path.join(presets, name + ".json"), "wb") as dst:
+                dst.write(src.read())
+        httpd = server.make_server(0, out_root=os.path.join(tmp, "app"), presets_dir=presets)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{httpd.server_address[1]}", tmp
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+
+def request(base, path, body=None, headers=None, method=None):
+    data = body if isinstance(body, (bytes, type(None))) else json.dumps(body).encode()
+    req = urllib.request.Request(base + path, data=data, method=method or ("POST" if data is not None else "GET"),
+                                 headers=headers or ({"Content-Type": "application/json"} if data else {}))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
+def get_json(base, path, body=None, **kwargs):
+    status, raw = request(base, path, body, **kwargs)
+    return status, json.loads(raw)
+
+
+def upload_synthetic(base, tmp, size=128):
+    path = os.path.join(tmp, "bumps.png")
+    io.save_png(path, synthetic.bumps_and_noise(size, seed=11), 16)
+    with open(path, "rb") as fh:
+        status, info = get_json(base, "/api/upload", fh.read(), headers={"X-Filename": "bumps.png"})
+    assert status == 200, info
+    return path, info
+
+
+def test_params_and_presets_endpoints():
+    with running_server() as (base, _):
+        status, schema = get_json(base, "/api/params")
+        assert status == 200
+        assert schema["normal_strength"]["group"] == "Normal" and schema["normal_strength"]["range"]
+        assert schema["seam_mode"]["choices"][0] == "none"
+        status, listing = get_json(base, "/api/presets")
+        assert status == 200 and listing["presets"] == ["default", "foam_mat"]
+        status, preset = get_json(base, "/api/presets/foam_mat")
+        assert status == 200 and preset["params"]["seam_mode"] == "offset_blend"
+        assert get_json(base, "/api/presets/nope")[0] == 404
+        assert get_json(base, "/api/presets/..%2Fx")[0] in (400, 404)
+        status, saved = get_json(base, "/api/presets/mine", {"params": {"normal_strength": 5}})
+        assert status == 200, saved
+        assert get_json(base, "/api/presets/mine", {"params": {}})[0] == 409  # no overwrite
+        assert get_json(base, "/api/presets/mine?overwrite=1", {"params": {"normal_strength": 6}})[0] == 200
+        assert get_json(base, "/api/presets/mine")[1]["params"]["normal_strength"] == 6.0
+        status, html = request(base, "/")
+        assert status == 200 and b"<canvas" in html
+        assert request(base, "/../pbrgen/server.py")[0] == 404
+
+
+def test_run_returns_maps_and_uses_the_cache():
+    with running_server() as (base, tmp):
+        _, info = upload_synthetic(base, tmp)
+        assert info["width"] == 128 and get_json(base, f"/api/uploads/{info['id']}")[1]["id"] == info["id"]
+        body = {"upload_id": info["id"], "params": {"seam_mode": "offset_blend"}, "preview_size": 64}
+        status, result = get_json(base, "/api/run", body)
+        assert status == 200, result
+        assert result["size"] == 64 and result["full_size"] == 128
+        for name in ("height", "normal", "ao", "curvature", "cavity", "roughness", "packed"):
+            assert result["maps"][name].startswith("data:image/png;base64,")
+            base64.b64decode(result["maps"][name].split(",", 1)[1])
+        assert result["cached_stages"] == []
+        # Only a derive parameter changes: resize, seamless and height estimation come from the cache.
+        body["params"]["normal_strength"] = 9.0
+        status, second = get_json(base, "/api/run", body)
+        assert status == 200 and set(second["cached_stages"]) == {"source", "seamless", "estimate"}
+        assert second["maps"]["height"] == result["maps"]["height"]
+        assert second["maps"]["normal"] != result["maps"]["normal"]
+        # Errors are JSON with a status.
+        status, error = get_json(base, "/api/run", {"upload_id": info["id"], "params": {"seam_mode": "magic"}})
+        assert status == 400 and "seam_mode" in error["error"]
+        assert get_json(base, "/api/run", {"upload_id": "nope", "params": {}})[0] == 404
+        assert get_json(base, "/api/upload", b"not an image", headers={"X-Filename": "x.png"})[0] == 400
+
+
+def test_export_matches_cli_byte_for_byte():
+    with running_server() as (base, tmp):
+        source, info = upload_synthetic(base, tmp)
+        params = {"seam_mode": "offset_blend", "normal_strength": 7.0, "ao_radii": [1.0, 3.0, 9.0],
+                  "smoothness_enabled": True, "height_gamma": 1.2}
+        status, exported = get_json(base, "/api/export", {"upload_id": info["id"], "params": params})
+        assert status == 200, exported
+        assert exported["size"] == 128
+        cli_out = os.path.join(tmp, "cli")
+        sink = std_io.StringIO()
+        with contextlib.redirect_stdout(sink):
+            code = cli.main(["generate", source, "-o", cli_out, "-p", exported["files"]["params"]])
+        assert code == 0
+        for name, path in exported["files"].items():
+            if name == "params":
+                continue
+            with open(path, "rb") as a, open(os.path.join(cli_out, os.path.basename(path)), "rb") as b:
+                assert a.read() == b.read(), name
+
+
+if __name__ == "__main__":
+    failures = 0
+    tests = [(name, fn) for name, fn in sorted(globals().items()) if name.startswith("test_") and callable(fn)]
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"PASS {name}")
+        except Exception as exc:  # noqa: BLE001 - report every failure, keep going
+            failures += 1
+            print(f"FAIL {name}: {exc!r}")
+    print(f"{len(tests) - failures}/{len(tests)} passed")
+    sys.exit(1 if failures else 0)

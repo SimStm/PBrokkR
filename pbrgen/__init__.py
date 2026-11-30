@@ -5,9 +5,7 @@ everything tiles. The height comes from a height map, a photo / albedo (pbrgen/h
 map (Frankot-Chellappa integration), after the input is optionally made tileable (pbrgen/seamless.py).
 
 Command line: pbrgen/cli.py (`python -m pbrgen`, or pbrgen.cmd / pbrgen.sh at the project root).
-
-Not yet implemented (later steps):
-  - web app                           (TODO hook: not created yet)
+Web app: pbrgen/server.py + web/ (`pbrgen serve`).
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

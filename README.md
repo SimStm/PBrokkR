@@ -51,6 +51,21 @@ pipeline.write_outputs(maps, "out/rock", p)
 
 Tests: `.venv\Scripts\python -m pytest -q tests`
 
+## Web app
+
+```powershell
+.\pbrgen.cmd serve --open          # http://127.0.0.1:8765, local only
+```
+
+Drop an image, pick a preset, move the sliders: previews (256 to 2048 px) update live through the same pipeline as
+the CLI, and the resize, seamless and height-estimation stages are cached, so moving a derive parameter only redoes
+the derived maps. The viewport (three.js r170, vendored in `web/vendor/`, works offline) shows the maps on a plane,
+sphere, cube or cylinder with tiling, displacement, normal scale, a movable light (Shift + drag) and per-map
+toggles. Thumbnails open 2x2 tiled. "Export full resolution" writes to `out/app/exports/<prefix>/` (byte-identical
+to `pbrgen generate` with the same parameters); "Copy CLI command" gives that command with the non-default values.
+`?upload=<id>&preset=<name>&mesh=sphere&tiling=2` in the URL reopens a state. `scripts/app_screenshots.py` takes
+headless Edge or Chrome screenshots of it.
+
 ## Inputs
 
 - `input_kind = "height"`: a height map (one channel of it, `input_channel`).
@@ -67,6 +82,6 @@ the seam), `mirror` (reference). `seam_target = "height"` applies it to the esti
 - Step 1: core library (io, filters, derive, params, pipeline). `scripts/validate_step1.py`
 - Step 2: seamless input, height from a photo, height from a normal map. `scripts/validate_step2.py`
 - Step 3: command line interface (`pbrgen/cli.py`) and presets.
-- Later: web app.
+- Step 4: local web app (`pbrgen/server.py`, `web/`).
 
 Normal maps: OpenGL (green up, Unity) by default, `normal_convention = "directx"` for green down.

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pbrgen</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236aa9ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <aside id="controls" class="panel">
+    <header class="brand">pbrgen <span id="version"></span></header>
+
+    <section class="block">
+      <div id="drop" class="drop" tabindex="0">
+        <strong>Drop an image</strong> or click to choose
+        <div id="input-info" class="muted">no input yet</div>
+      </div>
+      <input id="file" type="file" accept="image/*" hidden>
+    </section>
+
+    <section class="block">
+      <label class="row">Preset
+        <select id="preset-list"></select>
+        <button id="preset-load" type="button">Load</button>
+      </label>
+      <label class="row">Save as
+        <input id="preset-name" type="text" placeholder="my_preset" spellcheck="false">
+        <button id="preset-save" type="button">Save</button>
+      </label>
+      <label class="row check"><input id="preset-overwrite" type="checkbox"> overwrite existing</label>
+      <label class="row">Preview
+        <select id="preview-size">
+          <option value="256">256 px</option><option value="512" selected>512 px</option>
+          <option value="1024">1024 px</option><option value="2048">2048 px</option>
+        </select>
+      </label>
+    </section>
+
+    <div id="groups"></div>
+  </aside>
+
+  <main id="viewport-wrap">
+    <canvas id="viewport"></canvas>
+    <div id="viewer-bar" class="panel">
+      <label>Mesh
+        <select id="mesh">
+          <option value="plane">plane</option><option value="sphere">sphere</option>
+          <option value="cube">cube</option><option value="cylinder">cylinder</option>
+        </select>
+      </label>
+      <label>Tiling <input id="tiling" type="range" min="1" max="4" step="1" value="1"><output>1x</output></label>
+      <label>Displace <input id="displacement" type="range" min="0" max="0.3" step="0.005" value="0.06"><output></output></label>
+      <label>Normal <input id="normal-scale" type="range" min="0" max="3" step="0.05" value="1"><output></output></label>
+      <label>Light az <input id="light-azimuth" type="range" min="0" max="360" step="1" value="135"><output></output></label>
+      <label>Light el <input id="light-elevation" type="range" min="2" max="90" step="1" value="25"><output></output></label>
+      <label>Light <input id="light-intensity" type="range" min="0" max="6" step="0.1" value="2.5"><output></output></label>
+      <label>Env <input id="env-intensity" type="range" min="0" max="2" step="0.05" value="0.4"><output></output></label>
+      <span class="toggles">
+        <label><input type="checkbox" data-map="albedo" checked> albedo</label>
+        <label><input type="checkbox" data-map="normal" checked> normal</label>
+        <label><input type="checkbox" data-map="ao" checked> ao</label>
+        <label><input type="checkbox" data-map="roughness" checked> rough</label>
+        <label><input type="checkbox" data-map="displacement" checked> displace</label>
+        <label><input type="checkbox" id="wireframe"> wire</label>
+      </span>
+      <span class="hint">Drag: orbit. Shift + drag: move the light. Wheel: zoom.</span>
+      <span id="convention-note" class="warn" hidden>DirectX normals: green flipped for display (three.js is OpenGL).</span>
+    </div>
+    <div id="busy" class="busy" hidden>working…</div>
+  </main>
+
+  <aside id="results" class="panel">
+    <section class="block">
+      <div class="row buttons">
+        <button id="export" type="button" class="primary" disabled>Export full resolution</button>
+        <button id="copy-cli" type="button" disabled>Copy CLI command</button>
+      </div>
+      <textarea id="cli" readonly rows="4" spellcheck="false" placeholder="CLI command"></textarea>
+      <div id="export-result" class="muted"></div>
+    </section>
+    <section class="block">
+      <h3>Maps <span class="muted">(click: 2x2 tiled)</span></h3>
+      <div id="thumbs" class="thumbs"></div>
+    </section>
+    <section class="block">
+      <h3>Stats</h3>
+      <div id="stats" class="stats muted">run something first</div>
+    </section>
+    <section class="block">
+      <div id="error" class="error" hidden></div>
+    </section>
+  </aside>
+
+  <dialog id="zoom">
+    <div class="zoom-head"><span id="zoom-title"></span><button id="zoom-close" type="button">Close</button></div>
+    <div id="zoom-image" class="zoom-image"></div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

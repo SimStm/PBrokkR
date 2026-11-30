@@ -77,14 +77,46 @@ def make_height(gray, params):
     return height.astype(np.float32)
 
 
-def run_array(params, image, timings=None, extras=None):
+# Parameters each cached stage depends on (besides the ones of the stages before it).
+_SOURCE_KEYS = ("resize",)
+_SEAMLESS_KEYS = ("seam_mode", "seam_target", "seam_blend_width", "seam_mask_softness", "input_kind")
+_ESTIMATE_KEYS = ("input_kind", "input_channel", "input_normal_convention", "reference_size",
+                  "photo_delight_sigma", "photo_local_contrast_sigma", "photo_local_contrast", "photo_octaves",
+                  "photo_base_sigma", "photo_weight_micro", "photo_weight_fine", "photo_weight_medium",
+                  "photo_weight_large", "photo_crevice_strength", "photo_crevice_radius")
+
+
+def _stage_key(params, *groups):
+    return tuple(getattr(params, key) if not isinstance(getattr(params, key), list) else tuple(getattr(params, key))
+                 for group in groups for key in group)
+
+
+def _cached(cache, stage, key, compute, cached_stages):
+    """One entry per stage: reuse it when the key matches, otherwise compute and replace it."""
+    if cache is not None:
+        entry = cache.get(stage)
+        if entry is not None and entry[0] == key:
+            cached_stages.append(stage)
+            return entry[1]
+    value = compute()
+    if cache is not None:
+        cache[stage] = (key, value)
+    return value
+
+
+def run_array(params, image, timings=None, extras=None, cache=None):
     """Derives every enabled map from an in-memory image ((H, W) height or (H, W, C) colour, float [0, 1]).
 
-    extras, if given, receives intermediate images: "source" (after resize), "seamless_source", "raw_height".
+    extras, if given, receives intermediate images: "source" (after resize), "seamless_source", "raw_height",
+    and "cached_stages" (the stages taken from the cache).
+    cache, if given, is a dict owned by the caller for this one image: the resize, seamless and height-estimation
+    stages are kept in it and reused while their parameters do not change (e.g. while only derive parameters move).
+    The result is identical with or without a cache.
     """
     params = params if isinstance(params, Params) else Params.from_dict(params)
     params.validate()
     timings = {} if timings is None else timings
+    cached_stages = []
 
     def timed(name, fn, *args, **kwargs):
         start = time.perf_counter()
@@ -93,16 +125,26 @@ def run_array(params, image, timings=None, extras=None):
         return result
 
     extras = {} if extras is None else extras
-    image = timed("resize", io.resize, image, params.resize)
+    source_key = _stage_key(params, _SOURCE_KEYS)
+    image = _cached(cache, "source", source_key, lambda: timed("resize", io.resize, image, params.resize),
+                    cached_stages)
     extras["source"] = image
+    seamless_key = source_key + _stage_key(params, _SEAMLESS_KEYS)
     if params.seam_target == "source":
-        image = timed("seamless", make_input_seamless, image, params)
+        image = _cached(cache, "seamless", seamless_key,
+                        lambda: timed("seamless", make_input_seamless, image, params), cached_stages)
     extras["seamless_source"] = image
-    raw = timed("estimate_height", estimate_height_from_photo, image, params)
-    if params.seam_target == "height":
-        raw = timed("seamless", seamless.make_seamless, raw, params.seam_mode, params.seam_blend_width,
-                    params.seam_mask_softness)
+
+    def estimate():
+        raw_height = timed("estimate_height", estimate_height_from_photo, image, params)
+        if params.seam_target == "height":
+            raw_height = timed("seamless", seamless.make_seamless, raw_height, params.seam_mode,
+                               params.seam_blend_width, params.seam_mask_softness)
+        return raw_height
+
+    raw = _cached(cache, "estimate", seamless_key + _stage_key(params, _ESTIMATE_KEYS), estimate, cached_stages)
     extras["raw_height"] = raw
+    extras["cached_stages"] = cached_stages
     if params.input_kind != "height":
         raw = filters.normalize(raw)  # estimates have arbitrary units; the height chain expects 0..1
     maps = {"height": timed("height", make_height, raw, params)}

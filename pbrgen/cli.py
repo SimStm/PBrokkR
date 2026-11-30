@@ -5,6 +5,7 @@
     pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--kind ...] [--size N] [--sheet]
     pbrgen params [--json]
     pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--force]
+    pbrgen serve [--port 8765] [--open]
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
 Every run writes <prefix>_params.json next to its outputs: the exact parameters used, itself a preset, so
@@ -231,6 +232,14 @@ def cmd_preset_new(args):
     return 0
 
 
+def cmd_serve(args):
+    from . import server  # imported here: the other commands do not need http.server
+    try:
+        return server.serve(args.port, args.open)
+    except OSError as exc:
+        raise UsageError(f"cannot listen on 127.0.0.1:{args.port}: {exc}") from None
+
+
 # ---------------------------------------------------------------------------------------------------------------
 
 def _add_run_options(parser):
@@ -271,6 +280,11 @@ def build_parser():
     preset_new.add_argument("--set", action="append", metavar="KEY=VALUE")
     preset_new.add_argument("--force", action="store_true", help="overwrite an existing preset")
     preset_new.set_defaults(handler=cmd_preset_new)
+
+    serve = commands.add_parser("serve", help="start the local web app (http://127.0.0.1:PORT)")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--open", action="store_true", help="open the browser")
+    serve.set_defaults(handler=cmd_serve)
     return parser
 
 
