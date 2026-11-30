@@ -20,13 +20,13 @@ $env:PIP_CACHE_DIR = "$PWD\.cache\pip"
 
 ```powershell
 # One image. -p takes a JSON path or a name in presets/. Outputs are named after the input.
-.\pbrgen.cmd generate rock.jpg -p photo_rock -o outock --sheet
+.\pbrgen.cmd generate rock.jpg -p photo_rock -o out\rock --sheet
 
 # Override any parameter (lists as comma-separated numbers); --kind and --size are shortcuts.
 .\pbrgen.cmd generate foam.png -p foam_mat --set normal_convention=directx --set ao_radii=4,12,32 --size 512
 
 # Every image of a folder or glob.
-.\pbrgen.cmd batch "textures\*_Albedo.jpg" -p photo_rock -o outatch
+.\pbrgen.cmd batch "textures\*_Albedo.jpg" -p photo_rock -o out\batch
 
 # All parameters with default, allowed values and doc; write a new preset into presets/.
 .\pbrgen.cmd params
