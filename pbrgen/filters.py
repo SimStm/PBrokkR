@@ -8,11 +8,12 @@ import numpy as np
 
 
 def _fft2(image):
-    return np.fft.fft2(image, axes=(0, 1))
+    # Real input: the half spectrum (rfft) is enough and about twice as fast as the full complex FFT.
+    return np.fft.rfft2(image.astype(np.float32, copy=False), axes=(0, 1))
 
 
-def _ifft2_real(spectrum):
-    return np.real(np.fft.ifft2(spectrum, axes=(0, 1))).astype(np.float32)
+def _ifft2_real(spectrum, shape):
+    return np.fft.irfft2(spectrum, s=shape[:2], axes=(0, 1)).astype(np.float32)
 
 
 def _broadcast(transfer, image):
@@ -20,27 +21,34 @@ def _broadcast(transfer, image):
 
 
 def gaussian_transfer(shape, sigma):
-    """Frequency response of a Gaussian of std sigma (pixels) on a periodic grid of the given (H, W)."""
+    """Half-spectrum (rfft2 layout, (H, W // 2 + 1)) response of a Gaussian of std sigma on a periodic (H, W) grid."""
     h, w = shape[:2]
     fy = np.fft.fftfreq(h)[:, None]
-    fx = np.fft.fftfreq(w)[None, :]
-    return np.exp(-2.0 * (np.pi * sigma) ** 2 * (fx * fx + fy * fy))
+    fx = np.fft.rfftfreq(w)[None, :]
+    return np.exp(-2.0 * (np.pi * sigma) ** 2 * (fx * fx + fy * fy)).astype(np.float32)
 
 
 def gaussian_blur(image, sigma):
     """Periodic Gaussian blur. sigma <= 0 returns the input unchanged."""
     if sigma <= 0:
         return image
-    return _ifft2_real(_fft2(image) * _broadcast(gaussian_transfer(image.shape, sigma), image))
+    return _ifft2_real(_fft2(image) * _broadcast(gaussian_transfer(image.shape, sigma), image), image.shape)
 
 
-def _box_transfer_1d(n, radius):
+def gaussian_blur_many(image, sigmas):
+    """Blurs at several sigmas sharing one forward FFT. Returns a list in the order of sigmas."""
+    spectrum = _fft2(image)
+    return [image if sigma <= 0 else
+            _ifft2_real(spectrum * _broadcast(gaussian_transfer(image.shape, sigma), image), image.shape)
+            for sigma in sigmas]
+
+
+def _box_kernel(n, radius):
     kernel = np.zeros(n, dtype=np.float64)
     kernel[:radius + 1] = 1.0
     if radius > 0:
         kernel[-radius:] = 1.0
-    kernel /= kernel.sum()
-    return np.real(np.fft.fft(kernel))  # symmetric kernel: real response
+    return kernel / kernel.sum()
 
 
 def box_blur(image, radius):
@@ -50,8 +58,9 @@ def box_blur(image, radius):
         return image
     h, w = image.shape[:2]
     radius = min(radius, (min(h, w) - 1) // 2)
-    transfer = _box_transfer_1d(h, radius)[:, None] * _box_transfer_1d(w, radius)[None, :]
-    return _ifft2_real(_fft2(image) * _broadcast(transfer, image))
+    # Symmetric kernels: real responses.
+    transfer = np.real(np.fft.fft(_box_kernel(h, radius)))[:, None] * np.real(np.fft.rfft(_box_kernel(w, radius)))[None, :]
+    return _ifft2_real(_fft2(image) * _broadcast(transfer.astype(np.float32), image), image.shape)
 
 
 def high_pass(image, sigma, keep_mean=True):

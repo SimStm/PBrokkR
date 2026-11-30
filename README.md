@@ -27,10 +27,21 @@ maps = pipeline.run(p, "rock_height.png")
 pipeline.write_outputs(maps, "out/rock", p)
 ```
 
+## Inputs
+
+- `input_kind = "height"`: a height map (one channel of it, `input_channel`).
+- `input_kind = "photo"`: a photo or albedo; height is estimated (`pbrgen/height_from_photo.py`: de-lighting,
+  difference-of-Gaussian bands weighted as micro / fine / medium / large, crevice emphasis).
+- `input_kind = "normal"`: a tangent-space normal map; height is integrated (Frankot-Chellappa, wrap-around FFT).
+
+`seam_mode` makes a non-tiling input tile first (`pbrgen/seamless.py`): `offset_blend` (variance-preserving
+half-offset blend, the default choice for height), `histogram_preserving`, `periodic` (colour only: slopes keep
+the seam), `mirror` (reference). `seam_target = "height"` applies it to the estimated height instead of the source.
+
 ## Status
 
-Step 1: core library (io, filters, derive, params, pipeline). Later steps, with hooks already in place:
-seamless tiling of the input (`pipeline.make_input_seamless`), height from a photo
-(`pipeline.estimate_height_from_photo`), command line interface, web app.
+- Step 1: core library (io, filters, derive, params, pipeline). `scripts/validate_step1.py`
+- Step 2: seamless input, height from a photo, height from a normal map. `scripts/validate_step2.py`
+- Later: command line interface, web app.
 
 Normal maps: OpenGL (green up, Unity) by default, `normal_convention = "directx"` for green down.

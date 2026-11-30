@@ -5,6 +5,27 @@ from PIL import Image, ImageDraw, ImageFont
 DEFAULT_COLUMNS = ("height", "normal", "ao", "curvature", "cavity", "roughness")
 
 
+def lit_preview(normal, ao=None, albedo=None, convention="opengl", tiles=2, light=(-0.45, 0.55, 0.70)):
+    """Lambert + ambient shading of the normal map, tiled tiles x tiles so seams would show.
+
+    Light direction is in texture space (x right, y up, z out); the default comes from the upper left.
+    """
+    n = normal[..., :3] * 2.0 - 1.0
+    if convention == "directx":
+        n = n * np.array([1.0, -1.0, 1.0], dtype=np.float32)
+    direction = np.asarray(light, dtype=np.float32)
+    direction /= np.linalg.norm(direction)
+    shade = 0.2 + 0.8 * np.clip(n @ direction, 0.0, 1.0)
+    if ao is not None:
+        shade = shade * (0.35 + 0.65 * ao)
+    rgb = np.repeat(shade[..., None], 3, axis=-1)
+    if albedo is not None:
+        # Brightness-normalised albedo, so a dark photo still shows its relief.
+        colour = albedo[..., :3]
+        rgb = rgb * colour * (0.6 / max(float(colour.mean()), 1e-3))
+    return np.tile(np.clip(rgb, 0.0, 1.0), (tiles, tiles, 1)).astype(np.float32)
+
+
 def _to_rgb8(array, tile):
     data = np.clip(array, 0.0, 1.0)
     if data.ndim == 2:

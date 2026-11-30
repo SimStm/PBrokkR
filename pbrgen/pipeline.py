@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 
-from . import derive, filters, io
+from . import derive, filters, height_from_photo, io, seamless
 from .params import Params
 
 # Output file suffix per map name. Order is the write order.
@@ -22,17 +22,39 @@ OUTPUT_NAMES = {
     "roughness": "Roughness",
     "smoothness": "Smoothness",
     "mask": "Mask",
+    "albedo": "Albedo",
 }
 
 
 def make_input_seamless(image, params):
-    """TODO(step 2): make a non-tiling input tile (offset blend, patch-based, ...). Step 1 assumes it tiles."""
-    return image
+    """Makes the image tile with params.seam_mode (see pbrgen/seamless.py). Works on colour, height or normals."""
+    out = seamless.make_seamless(image, params.seam_mode, params.seam_blend_width, params.seam_mask_softness)
+    if params.input_kind == "normal" and params.seam_mode != "none" and out.ndim == 3:
+        # Blended normals are shorter than 1: re-normalise the vectors, keep the encoding.
+        n = out[..., :3] * 2.0 - 1.0
+        n /= np.sqrt((n * n).sum(axis=-1, keepdims=True)) + 1e-8
+        out = out.copy()
+        out[..., :3] = n * 0.5 + 0.5
+    return np.clip(out, 0.0, 1.0).astype(np.float32) if params.seam_mode != "periodic" else out
 
 
 def estimate_height_from_photo(image, params):
-    """TODO(step 3): estimate height from a photo (shading, frequency split, ...). Step 1 uses one channel."""
-    return io.to_gray(image, params.input_channel)
+    """Raw height for the input kind: one channel of a height map, an estimate from a photo, or the integral of a
+    normal map. Not normalised (make_height does that)."""
+    if params.input_kind == "height":
+        return io.to_gray(image, params.input_channel)
+    scale = params.pixel_scale(image.shape[1])
+    if params.input_kind == "photo":
+        return height_from_photo.height_from_photo(
+            image, params.input_channel, params.photo_delight_sigma * scale,
+            params.photo_local_contrast_sigma * scale, params.photo_local_contrast, params.photo_octaves,
+            params.photo_base_sigma * scale, params.photo_weights(), params.photo_crevice_strength,
+            params.photo_crevice_radius * scale, scale)
+    if params.input_kind == "normal":
+        if image.ndim != 3:
+            raise ValueError("input_kind = normal needs an RGB normal map")
+        return height_from_photo.height_from_normal(image, params.input_normal_convention)
+    raise ValueError(f"unknown input_kind '{params.input_kind}'")
 
 
 def make_height(gray, params):
@@ -55,8 +77,11 @@ def make_height(gray, params):
     return height.astype(np.float32)
 
 
-def run_array(params, image, timings=None):
-    """Derives every enabled map from an in-memory image ((H, W) height or (H, W, C) colour, float [0, 1])."""
+def run_array(params, image, timings=None, extras=None):
+    """Derives every enabled map from an in-memory image ((H, W) height or (H, W, C) colour, float [0, 1]).
+
+    extras, if given, receives intermediate images: "source" (after resize), "seamless_source", "raw_height".
+    """
     params = params if isinstance(params, Params) else Params.from_dict(params)
     params.validate()
     timings = {} if timings is None else timings
@@ -67,10 +92,20 @@ def run_array(params, image, timings=None):
         timings[name] = timings.get(name, 0.0) + time.perf_counter() - start
         return result
 
+    extras = {} if extras is None else extras
     image = timed("resize", io.resize, image, params.resize)
-    image = timed("seamless", make_input_seamless, image, params)
-    gray = timed("to_gray", estimate_height_from_photo, image, params)
-    maps = {"height": timed("height", make_height, gray, params)}
+    extras["source"] = image
+    if params.seam_target == "source":
+        image = timed("seamless", make_input_seamless, image, params)
+    extras["seamless_source"] = image
+    raw = timed("estimate_height", estimate_height_from_photo, image, params)
+    if params.seam_target == "height":
+        raw = timed("seamless", seamless.make_seamless, raw, params.seam_mode, params.seam_blend_width,
+                    params.seam_mask_softness)
+    extras["raw_height"] = raw
+    if params.input_kind != "height":
+        raw = filters.normalize(raw)  # estimates have arbitrary units; the height chain expects 0..1
+    maps = {"height": timed("height", make_height, raw, params)}
     height = maps["height"]
     scale = params.pixel_scale(height.shape[1])
 
@@ -103,6 +138,9 @@ def run_array(params, image, timings=None):
         if "ao" not in sources:
             sources["ao"] = np.ones(height.shape, dtype=np.float32)
         maps["packed"] = timed("pack", derive.pack_channels, sources, params.pack_spec())
+
+    if params.albedo_enabled and image.ndim == 3 and params.input_kind != "normal":
+        maps["albedo"] = np.clip(image, 0.0, 1.0)
 
     # Maps computed only as inputs for others are not outputs.
     if not params.curvature_enabled:

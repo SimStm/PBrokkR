@@ -25,10 +25,37 @@ class Params:
     output_prefix: str = _p("Texture", "File name prefix: <prefix>_Height.png, <prefix>_Normal.png, ...")
 
     # Input ---------------------------------------------------------------------------------------------------------
-    input_channel: str = _p("luma", "How a colour input becomes height.",
+    input_kind: str = _p("height", "What the input is: a height map, a photo / albedo (height is estimated), or a "
+                                   "tangent-space normal map (height is integrated).", ("height", "photo", "normal"))
+    input_channel: str = _p("luma", "How a colour input becomes one channel (height and photo inputs).",
                             ("luma", "average", "r", "g", "b", "a"))
-    # TODO(step 2): input_seamless / input_seam_blend for pipeline.make_input_seamless.
-    # TODO(step 3): height_source = "photo" for pipeline.estimate_height_from_photo.
+    input_normal_convention: str = _p("opengl", "Green convention of a normal-map input.", ("opengl", "directx"))
+    albedo_enabled: bool = _p(False, "Also write the (seamless) colour input as <prefix>_Albedo.png.")
+
+    # Seamless ------------------------------------------------------------------------------------------------------
+    seam_mode: str = _p("none", "How a non-tiling input is made to tile (see pbrgen/seamless.py). none assumes it "
+                                "already tiles. periodic keeps values continuous but not slopes: use it for colour, "
+                                "offset_blend for height.",
+                        ("none", "offset_blend", "histogram_preserving", "periodic", "mirror"))
+    seam_target: str = _p("source", "Apply to the source image before height estimation, or to the estimated "
+                                    "height only (the colour stays as it is).", ("source", "height"))
+    seam_blend_width: float = _p(0.25, "Width of the band along the edges where the half-offset copy takes over, "
+                                       "as a fraction of the size (0..0.5). 0 = identity.")
+    seam_mask_softness: float = _p(1.0, "Share of the band that is a smooth ramp (0..1). 0 = hard switch.")
+
+    # Height from a photo (input_kind = photo) ----------------------------------------------------------------------
+    photo_delight_sigma: float = _p(128.0, "Remove lighting larger than this sigma (px), as a ratio. 0 = off.")
+    photo_local_contrast_sigma: float = _p(32.0, "Neighbourhood (px) of the local contrast normalisation.")
+    photo_local_contrast: float = _p(0.0, "Local contrast normalisation amount (0..1). Evens out flat and busy "
+                                          "regions.")
+    photo_octaves: int = _p(6, "Number of difference-of-Gaussian bands; sigma doubles per band.")
+    photo_base_sigma: float = _p(1.0, "Sigma (px) of the finest band split.")
+    photo_weight_micro: float = _p(0.25, "Weight of bands up to 1 px: grain, sensor noise.")
+    photo_weight_fine: float = _p(0.6, "Weight of bands of 1..4 px: small pores, sand grains.")
+    photo_weight_medium: float = _p(1.0, "Weight of bands of 4..16 px: pebbles, cracks, lumps.")
+    photo_weight_large: float = _p(0.6, "Weight of bands above 16 px and the residual: overall shape.")
+    photo_crevice_strength: float = _p(0.0, "Push dark narrow features down as cracks (0 = off, ~0.5..2).")
+    photo_crevice_radius: float = _p(3.0, "Half-width (px) of what counts as narrow for the crevice emphasis.")
 
     # Height (the master map) ---------------------------------------------------------------------------------------
     height_invert: bool = _p(False, "Dark is high (e.g. holes or gaps in a light surface).")
@@ -100,6 +127,14 @@ class Params:
             value = getattr(self, f.name)
             if choices and value not in choices:
                 raise ValueError(f"{f.name} = {value!r}; expected one of {choices}")
+        if not 0.0 <= self.seam_blend_width <= 0.5:
+            raise ValueError("seam_blend_width must be in [0, 0.5]")
+        if not 0.0 <= self.seam_mask_softness <= 1.0:
+            raise ValueError("seam_mask_softness must be in [0, 1]")
+        if not 1 <= self.photo_octaves <= 12:
+            raise ValueError("photo_octaves must be in [1, 12]")
+        if not 0.0 <= self.photo_local_contrast <= 1.0:
+            raise ValueError("photo_local_contrast must be in [0, 1]")
         if not 0.0 <= self.mask_coverage <= 1.0:
             raise ValueError("mask_coverage must be in [0, 1]")
         if self.roughness_min > self.roughness_max:
@@ -109,6 +144,10 @@ class Params:
     def pixel_scale(self, width):
         """Factor applied to pixel-sized parameters for an image `width` pixels across."""
         return width / float(self.reference_size) if self.reference_size else 1.0
+
+    def photo_weights(self):
+        return {"micro": self.photo_weight_micro, "fine": self.photo_weight_fine,
+                "medium": self.photo_weight_medium, "large": self.photo_weight_large}
 
     def pack_spec(self):
         return {"R": self.pack_r, "G": self.pack_g, "B": self.pack_b, "A": self.pack_a}

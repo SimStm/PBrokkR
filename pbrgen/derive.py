@@ -58,8 +58,8 @@ def ambient_occlusion(height, radii=(2.0, 6.0, 16.0), strength=3.0, power=1.0):
     Cheap and tileable, not a ray-traced horizon. 1 = unoccluded (flat height gives exactly 1).
     """
     occlusion = np.zeros_like(height, dtype=np.float32)
-    for radius in radii:
-        occlusion += np.clip(filters.gaussian_blur(height, radius) - height, 0.0, None)
+    for blurred in filters.gaussian_blur_many(height, radii):
+        occlusion += np.clip(blurred - height, 0.0, None)
     occlusion /= max(len(radii), 1)
     ao = np.clip(1.0 - occlusion * strength, 0.0, 1.0)
     return filters.gamma(ao.astype(np.float32), power)
@@ -77,9 +77,9 @@ def convexity(height, radii=(1.0,)):
     size contribute comparably.
     """
     total = np.zeros_like(height, dtype=np.float32)
-    for radius in radii:
+    for radius, blurred in zip(radii, filters.gaussian_blur_many(height, radii)):
         sigma = max(float(radius), 1.0)
-        total += -laplacian(filters.gaussian_blur(height, radius)) * sigma * sigma
+        total += -laplacian(blurred) * sigma * sigma
     return total / max(len(radii), 1)
 
 
