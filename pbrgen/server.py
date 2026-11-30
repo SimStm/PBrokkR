@@ -5,11 +5,13 @@ comes from the same pipeline.run_array the CLI uses, and an export goes through 
 export and `pbrgen generate` with the same parameters write the same bytes.
 
 API (JSON unless noted)
-  GET  /api/params                  schema: default, doc, choices, type, group, range per parameter
+  GET  /api/params                  schema per parameter: default, doc, help_pt/en, tip_pt/en, affects, choices,
+                                    type, group, range (params.describe)
   GET  /api/presets                 {"presets": [names]}
   GET  /api/presets/<name>          the preset's parameters
   POST /api/presets/<name>[?overwrite=1]   body: parameters; refuses to overwrite without the flag
-  POST /api/upload                  body: raw image bytes, header X-Filename; -> {id, name, path, width, height}
+  POST /api/upload                  body: raw image bytes, header X-Filename; -> {id, name, path, width, height,
+                                    channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
   POST /api/run                     {upload_id, params, preview_size} -> {maps: {name: data URL}, timings, seam, ...}
   POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths
@@ -88,13 +90,28 @@ class AppState:
         image = entry["image"]
         h, w = image.shape[:2]
         return {"id": upload_id, "name": entry["name"], "stem": entry["stem"], "path": os.path.abspath(entry["path"]),
-                "width": w, "height": h, "channels": 1 if image.ndim == 2 else image.shape[-1]}
+                "width": w, "height": h, "channels": 1 if image.ndim == 2 else image.shape[-1],
+                "guess_kind": guess_kind(image)}
 
     def upload(self, upload_id):
         entry = self.uploads.get(upload_id)
         if entry is None:
             raise ApiError(HTTPStatus.NOT_FOUND, f"unknown upload '{upload_id}' (upload the image again)")
         return entry
+
+
+def guess_kind(image):
+    """Best guess of the input kind, preselected in the UI until the user picks one: grey -> height, a mostly
+    blue-violet image around (0.5, 0.5, 1) -> normal, anything else -> photo."""
+    if image.ndim == 2:
+        return "height"
+    rgb = image[::4, ::4, :3].astype(np.float32)
+    if float(np.abs(rgb - rgb.mean(axis=-1, keepdims=True)).mean()) < 0.01:
+        return "height"
+    mean = rgb.reshape(-1, 3).mean(axis=0)
+    if mean[2] > 0.75 and abs(mean[0] - 0.5) < 0.12 and abs(mean[1] - 0.5) < 0.12:
+        return "normal"
+    return "photo"
 
 
 def _params_from(body, default_prefix=None):

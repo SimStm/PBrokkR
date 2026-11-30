@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,93 +11,191 @@
   </script>
 </head>
 <body>
-  <aside id="controls" class="panel">
-    <header class="brand">pbrgen <span id="version"></span></header>
+  <header id="topbar">
+    <div class="logo"><span class="logo-mark"></span>pbrgen</div>
+    <div id="file-info" class="file-info" data-i18n="top.noFile"></div>
+    <div class="spacer"></div>
+    <div class="seg" id="mode-switch" role="group">
+      <button type="button" data-mode="simple" data-i18n="top.simple"></button>
+      <button type="button" data-mode="advanced" data-i18n="top.advanced"></button>
+    </div>
+    <div class="seg" id="lang-switch" role="group" data-i18n-title="top.lang">
+      <button type="button" data-lang="pt">PT</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <button id="copy-cli" type="button" disabled data-i18n="top.copyCli"></button>
+    <button id="export" type="button" class="primary" disabled data-i18n="top.export"></button>
+  </header>
 
-    <section class="block">
+  <aside id="controls" class="panel">
+    <section class="step" id="step-input">
+      <h2><span class="num">1</span><span data-i18n="step.input"></span></h2>
       <div id="drop" class="drop" tabindex="0">
-        <strong>Drop an image</strong> or click to choose
-        <div id="input-info" class="muted">no input yet</div>
+        <strong data-i18n="input.drop"></strong>
+        <div class="muted small" data-i18n="input.dropSub"></div>
       </div>
       <input id="file" type="file" accept="image/*" hidden>
+      <div class="question" data-i18n="input.question"></div>
+      <div id="kind-cards" class="kind-cards" role="radiogroup">
+        <button type="button" class="card" data-kind="photo" role="radio">
+          <span class="swatch photo"></span>
+          <span class="card-text"><b data-i18n="kind.photo"></b><span data-i18n="kind.photo.desc"></span></span>
+          <span class="guess" data-i18n="input.guessed"></span>
+        </button>
+        <button type="button" class="card" data-kind="height" role="radio">
+          <span class="swatch height"></span>
+          <span class="card-text"><b data-i18n="kind.height"></b><span data-i18n="kind.height.desc"></span></span>
+          <span class="guess" data-i18n="input.guessed"></span>
+        </button>
+        <button type="button" class="card" data-kind="normal" role="radio">
+          <span class="swatch normal"></span>
+          <span class="card-text"><b data-i18n="kind.normal"></b><span data-i18n="kind.normal.desc"></span></span>
+          <span class="guess" data-i18n="input.guessed"></span>
+        </button>
+      </div>
+      <label class="row" data-i18n-title="preset.hint">
+        <span class="label" data-i18n="preset.label"></span>
+        <select id="preset-list"></select>
+        <button id="preset-load" type="button" data-i18n="preset.load"></button>
+      </label>
     </section>
 
-    <section class="block">
-      <label class="row">Preset
-        <select id="preset-list"></select>
-        <button id="preset-load" type="button">Load</button>
-      </label>
-      <label class="row">Save as
-        <input id="preset-name" type="text" placeholder="my_preset" spellcheck="false">
-        <button id="preset-save" type="button">Save</button>
-      </label>
-      <label class="row check"><input id="preset-overwrite" type="checkbox"> overwrite existing</label>
-      <label class="row">Preview
-        <select id="preview-size">
-          <option value="256">256 px</option><option value="512" selected>512 px</option>
-          <option value="1024">1024 px</option><option value="2048">2048 px</option>
+    <section class="step" id="step-adjust">
+      <h2><span class="num">2</span><span data-i18n="step.adjust"></span></h2>
+      <div id="simple-panel">
+        <p class="muted small" data-i18n="simple.intro"></p>
+        <div id="macros"></div>
+        <button id="macros-reset" type="button" class="link" data-i18n="simple.reset"></button>
+      </div>
+      <div id="advanced-panel" hidden>
+        <div class="row">
+          <input id="param-search" type="search" spellcheck="false" data-i18n-placeholder="adv.search">
+          <button id="reset-all" type="button" data-i18n="adv.resetAll"></button>
+        </div>
+        <div id="macro-filter" class="filter-chip" hidden>
+          <span id="macro-filter-text"></span>
+          <button id="macro-filter-clear" type="button" class="link" data-i18n="adv.clearFilter"></button>
+        </div>
+        <div id="groups"></div>
+        <div id="no-match" class="muted small" hidden data-i18n="adv.noMatch"></div>
+      </div>
+    </section>
+
+    <section class="step" id="step-export">
+      <h2><span class="num">3</span><span data-i18n="step.export"></span></h2>
+      <label class="row"><span class="label" data-i18n="export.convention"></span>
+        <select id="export-convention">
+          <option value="opengl" data-i18n="export.opengl"></option>
+          <option value="directx" data-i18n="export.directx"></option>
         </select>
       </label>
+      <div class="label" data-i18n="export.maps"></div>
+      <div id="export-maps" class="map-checks"></div>
+      <label class="row"><span class="label" data-i18n="export.size"></span>
+        <select id="export-size">
+          <option value="0" data-i18n="export.original"></option>
+          <option value="512">512 px</option><option value="1024">1024 px</option>
+          <option value="2048">2048 px</option><option value="4096">4096 px</option>
+        </select>
+      </label>
+      <label class="row"><span class="label" data-i18n="export.bits"></span>
+        <select id="export-bits"><option value="16">16</option><option value="8">8</option></select>
+      </label>
+      <label class="row"><span class="label" data-i18n="export.prefix"></span>
+        <input id="export-prefix" type="text" spellcheck="false">
+      </label>
+      <button id="export-go" type="button" class="primary wide" disabled data-i18n="export.go"></button>
+      <details class="sub">
+        <summary data-i18n="export.savePreset"></summary>
+        <div class="row">
+          <input id="preset-name" type="text" placeholder="my_preset" spellcheck="false">
+          <button id="preset-save" type="button" data-i18n="export.save"></button>
+        </div>
+        <label class="row check"><input id="preset-overwrite" type="checkbox"> <span data-i18n="export.overwrite"></span></label>
+      </details>
+      <details class="sub">
+        <summary data-i18n="export.cli"></summary>
+        <textarea id="cli" readonly rows="4" spellcheck="false"></textarea>
+      </details>
     </section>
-
-    <div id="groups"></div>
   </aside>
 
   <main id="viewport-wrap">
     <canvas id="viewport"></canvas>
-    <div id="viewer-bar" class="panel">
-      <label>Mesh
-        <select id="mesh">
-          <option value="plane">plane</option><option value="sphere">sphere</option>
-          <option value="cube">cube</option><option value="cylinder">cylinder</option>
-        </select>
-      </label>
-      <label>Tiling <input id="tiling" type="range" min="1" max="4" step="1" value="1"><output>1x</output></label>
-      <label>Displace <input id="displacement" type="range" min="0" max="0.3" step="0.005" value="0.06"><output></output></label>
-      <label>Normal <input id="normal-scale" type="range" min="0" max="3" step="0.05" value="1"><output></output></label>
-      <label>Light az <input id="light-azimuth" type="range" min="0" max="360" step="1" value="135"><output></output></label>
-      <label>Light el <input id="light-elevation" type="range" min="2" max="90" step="1" value="25"><output></output></label>
-      <label>Light <input id="light-intensity" type="range" min="0" max="6" step="0.1" value="1.6"><output></output></label>
-      <label>Env <input id="env-intensity" type="range" min="0" max="2" step="0.05" value="0.35"><output></output></label>
-      <label>Exposure <input id="exposure" type="range" min="0.2" max="2" step="0.05" value="0.85"><output></output></label>
-      <span class="toggles">
-        <label><input type="checkbox" data-map="albedo" checked> albedo</label>
-        <label><input type="checkbox" data-map="normal" checked> normal</label>
-        <label><input type="checkbox" data-map="ao" checked> ao</label>
-        <label><input type="checkbox" data-map="roughness" checked> rough</label>
-        <label><input type="checkbox" data-map="displacement" checked> displace</label>
-        <label><input type="checkbox" id="wireframe"> wire</label>
-      </span>
-      <span class="hint">Drag: orbit. Shift + drag: move the light. Wheel: zoom.</span>
-      <span id="convention-note" class="warn" hidden>DirectX normals: green flipped for display (three.js is OpenGL).</span>
+    <div id="busy" class="busy" hidden data-i18n="busy"></div>
+    <div id="viewer-bar">
+      <div id="viewer-panels">
+        <div class="vb-panel" data-panel="mesh" hidden>
+          <label><span data-i18n="viewer.shape"></span>
+            <select id="mesh">
+              <option value="plane" data-i18n="viewer.plane"></option><option value="sphere" data-i18n="viewer.sphere"></option>
+              <option value="cube" data-i18n="viewer.cube"></option><option value="cylinder" data-i18n="viewer.cylinder"></option>
+            </select>
+          </label>
+          <label><span data-i18n="viewer.tiling"></span><input id="tiling" type="range" min="1" max="4" step="1" value="1"><output></output></label>
+          <label><span data-i18n="viewer.displace"></span><input id="displacement" type="range" min="0" max="0.3" step="0.005" value="0.06"><output></output></label>
+          <label><span data-i18n="viewer.normalScale"></span><input id="normal-scale" type="range" min="0" max="3" step="0.05" value="1"><output></output></label>
+          <label class="check"><input type="checkbox" id="wireframe"> <span data-i18n="viewer.wire"></span></label>
+        </div>
+        <div class="vb-panel" data-panel="light" hidden>
+          <label><span data-i18n="viewer.azimuth"></span><input id="light-azimuth" type="range" min="0" max="360" step="1" value="135"><output></output></label>
+          <label><span data-i18n="viewer.elevation"></span><input id="light-elevation" type="range" min="2" max="90" step="1" value="25"><output></output></label>
+          <label><span data-i18n="viewer.intensity"></span><input id="light-intensity" type="range" min="0" max="6" step="0.1" value="1.6"><output></output></label>
+          <label><span data-i18n="viewer.env"></span><input id="env-intensity" type="range" min="0" max="2" step="0.05" value="0.35"><output></output></label>
+          <label><span data-i18n="viewer.exposure"></span><input id="exposure" type="range" min="0.2" max="2" step="0.05" value="0.85"><output></output></label>
+        </div>
+        <div class="vb-panel" data-panel="display" hidden>
+          <span class="label" data-i18n="viewer.use"></span>
+          <span class="toggles">
+            <label><input type="checkbox" data-map="albedo" checked> <span data-i18n="map.albedo"></span></label>
+            <label><input type="checkbox" data-map="normal" checked> <span data-i18n="map.normal"></span></label>
+            <label><input type="checkbox" data-map="ao" checked> <span data-i18n="map.ao"></span></label>
+            <label><input type="checkbox" data-map="roughness" checked> <span data-i18n="map.roughness"></span></label>
+            <label><input type="checkbox" data-map="displacement" checked> <span data-i18n="viewer.displace"></span></label>
+          </span>
+          <label><span data-i18n="viewer.preview"></span>
+            <select id="preview-size">
+              <option value="256">256 px</option><option value="512" selected>512 px</option>
+              <option value="1024">1024 px</option><option value="2048">2048 px</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="vb-tabs">
+        <button type="button" data-panel="mesh" data-i18n="viewer.mesh"></button>
+        <button type="button" data-panel="light" data-i18n="viewer.light"></button>
+        <button type="button" data-panel="display" data-i18n="viewer.display"></button>
+        <span class="hint" data-i18n="viewer.hint"></span>
+      </div>
+      <div id="convention-note" class="warn small" hidden data-i18n="viewer.directx"></div>
     </div>
-    <div id="busy" class="busy" hidden>working…</div>
   </main>
 
   <aside id="results" class="panel">
     <section class="block">
-      <div class="row buttons">
-        <button id="export" type="button" class="primary" disabled>Export full resolution</button>
-        <button id="copy-cli" type="button" disabled>Copy CLI command</button>
+      <h3><span data-i18n="results.maps"></span> <span class="muted small" data-i18n="results.hint"></span></h3>
+      <div id="map-preview" class="map-preview" hidden>
+        <img id="map-preview-image" alt="">
+        <div class="map-preview-bar">
+          <span id="map-preview-name"></span>
+          <button id="map-zoom" type="button" class="link" data-i18n="results.zoom"></button>
+        </div>
       </div>
-      <textarea id="cli" readonly rows="4" spellcheck="false" placeholder="CLI command"></textarea>
-      <div id="export-result" class="muted"></div>
-    </section>
-    <section class="block">
-      <h3>Maps <span class="muted">(click: 2x2 tiled)</span></h3>
       <div id="thumbs" class="thumbs"></div>
     </section>
-    <section class="block">
-      <h3>Stats</h3>
-      <div id="stats" class="stats muted">run something first</div>
-    </section>
-    <section class="block">
-      <div id="error" class="error" hidden></div>
-    </section>
+    <details class="block drawer" id="export-log">
+      <summary><span data-i18n="export.log"></span> <span id="export-summary" class="muted small"></span></summary>
+      <div id="export-result" class="muted small" data-i18n="export.logEmpty"></div>
+    </details>
+    <details class="block drawer">
+      <summary data-i18n="results.stats"></summary>
+      <div id="stats" class="stats muted small" data-i18n="results.statsEmpty"></div>
+    </details>
+    <div id="error" class="block error" hidden></div>
   </aside>
 
   <dialog id="zoom">
-    <div class="zoom-head"><span id="zoom-title"></span><button id="zoom-close" type="button">Close</button></div>
+    <div class="zoom-head"><span id="zoom-title"></span><button id="zoom-close" type="button" data-i18n="zoom.close"></button></div>
     <div id="zoom-image" class="zoom-image"></div>
   </dialog>
 

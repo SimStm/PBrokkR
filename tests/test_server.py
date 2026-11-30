@@ -84,6 +84,33 @@ def test_params_and_presets_endpoints():
         assert request(base, "/../pbrgen/server.py")[0] == 404
 
 
+def test_serves_i18n_macros_and_bilingual_help():
+    with running_server() as (base, tmp):
+        for path, needles in (("/i18n.js", (b"pt:", b"en:", "Profundidade do relevo".encode(), b"Relief depth")),
+                              ("/macros.js", (b"export function applyMacros", b"relief_depth")),
+                              ("/advanced.js", (b"export class AdvancedPanel",))):
+            status, body = request(base, path)
+            assert status == 200, path
+            for needle in needles:
+                assert needle in body, (path, needle)
+        schema = get_json(base, "/api/params")[1]
+        assert schema["normal_strength"]["help_pt"].startswith("Multiplicador")
+        assert schema["normal_strength"]["help_en"].startswith("Slope multiplier")
+        assert schema["normal_strength"]["affects"] == ["normal"] and schema["normal_strength"]["tip_pt"]
+        _, info = upload_synthetic(base, tmp, size=64)
+        assert info["guess_kind"] == "height"
+
+
+def test_guess_kind():
+    import numpy as np
+    flat_normal = np.dstack([np.full((8, 8), 0.5), np.full((8, 8), 0.5), np.ones((8, 8))]).astype(np.float32)
+    grey_rgb = np.dstack([np.linspace(0, 1, 64).reshape(8, 8)] * 3).astype(np.float32)
+    photo = np.random.default_rng(1).random((8, 8, 3)).astype(np.float32)
+    assert server.guess_kind(flat_normal) == "normal"
+    assert server.guess_kind(grey_rgb) == "height"
+    assert server.guess_kind(photo) == "photo"
+
+
 def test_run_returns_maps_and_uses_the_cache():
     with running_server() as (base, tmp):
         _, info = upload_synthetic(base, tmp)

@@ -1,16 +1,20 @@
 """UI smoke test: drives the web app in headless Edge (or Chrome) over the DevTools protocol.
 
 No extra packages: a minimal WebSocket client (standard library) talks CDP. Checks, in order:
-  1. the page loads an upload and a preset and renders the first preview;
-  2. moving a slider (normal strength) fires /api/run and changes the viewport pixels;
-  3. switching the mesh changes the viewport;
-  4. Shift + drag on the viewport moves the light (the azimuth/elevation sliders follow);
-  5. "Save" in the preset box writes a preset file;
-  6. "Export full resolution" writes the maps.
+  1. the page loads an upload and a preset (simple mode, Portuguese) and renders the first preview;
+  2. web/macros.js in the browser gives the same results as tests/fixtures/macro_cases.json (Python);
+  3. simple mode: moving "relief depth" fires /api/run, changes the viewport and sets normal_strength;
+  4. simple mode: moving "roughness" fires /api/run and changes the roughness map;
+  5. "Ver no avançado" switches to advanced mode and shows only the parameters the macro moves;
+  6. advanced mode: the search box filters the parameters; 7. a help popover opens with the Portuguese text;
+  8. an advanced slider (normal strength) fires /api/run and changes the viewport;
+  9. switching the mesh changes the viewport; 10. Shift + drag on the viewport moves the light;
+ 11. "Salvar" writes a preset file; 12. "Exportar" writes the maps;
+ 13. at 1280 px wide nothing scrolls sideways; 14. the language switch turns the UI to English.
 The server runs in-process with temporary presets and output folders. A screenshot after the interaction goes to
 out/app/screenshots/ui_smoke.png. Exit code 0 when every check passes.
 
-    .venv\\Scripts\\python scripts\\ui_smoke.py
+    .venv/Scripts/python scripts/ui_smoke.py
 """
 import base64
 import hashlib
@@ -161,7 +165,7 @@ def main():
     process = subprocess.Popen([browser, "--headless=new", f"--remote-debugging-port={debug_port}",
                                 "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--hide-scrollbars",
                                 f"--user-data-dir={os.path.join(tmp, 'profile')}", "--window-size=1800,1000",
-                                f"{base}/?upload={info['id']}&preset=photo_rock&tiling=2"],
+                                f"{base}/?upload={info['id']}&preset=photo_rock&tiling=2&mode=simple&lang=pt"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     results = []
 
@@ -186,19 +190,83 @@ def main():
         check("page loads upload + preset and renders", runs_before >= 1,
               f"{runs_before} run(s), preset photo_rock, canvas {first}")
 
-        # 2. Slider: set the range input and fire 'input' as a drag would.
+        # 2. Macro parity in the browser.
+        with open(os.path.join(ROOT, "tests", "fixtures", "macro_cases.json"), encoding="utf-8") as fh:
+            cases = json.load(fh)["cases"]
+        got = page.eval(f"JSON.stringify({json.dumps(cases)}.map(c => "
+                        "window.pbrgen.effectiveParams(c.base, c.overrides, c.macros)))")
+        # Compare values, not text: JSON from JS writes 6 where Python wrote 6.0.
+        mismatches = [c["name"] for c, g in zip(cases, json.loads(got)) if g != c["expected"]]
+        check("macros.js in the browser matches the Python fixture", not mismatches,
+              f"{len(cases)} cases, mismatches: {mismatches or 'none'}")
+
+        # 3. Simple mode: relief depth.
+        base_strength = page.eval("window.pbrgen.state.base.normal_strength")
         done = page.eval("window.pbrgen.done")
-        page.eval("""(() => { const r = [...document.querySelectorAll('.control')]
-            .find(c => c.title.startsWith('Slope multiplier')).querySelector('input[type=range]');
+        page.eval("""(() => { const r = document.querySelector('[data-macro=relief_depth] input[type=range]');
+            r.value = 2.5; r.dispatchEvent(new Event('input', {bubbles: true})); })()""")
+        page.wait(f"window.pbrgen.done > {done}", 60, "preview after relief macro")
+        after_relief = canvas_hash(page)
+        strength = page.eval("window.pbrgen.state.params.normal_strength")
+        check("simple: relief depth fires /api/run, changes the viewport and the normal strength",
+              httpd.state.run_count > runs_before and after_relief != first and strength == base_strength * 2.5,
+              f"runs {runs_before} -> {httpd.state.run_count}, canvas {first} -> {after_relief}, "
+              f"normal_strength {base_strength} -> {strength}")
+
+        # 4. Simple mode: roughness changes the roughness map.
+        rough = ("window.pbrgen.state.lastResult.maps.roughness.length + ':' + "
+                 "window.pbrgen.state.lastResult.maps.roughness.slice(-200)")
+        rough_before = page.eval(rough)
+        runs = httpd.state.run_count
+        done = page.eval("window.pbrgen.done")
+        page.eval("""(() => { const r = document.querySelector('[data-macro=roughness] input[type=range]');
+            r.value = -0.8; r.dispatchEvent(new Event('input', {bubbles: true})); })()""")
+        page.wait(f"window.pbrgen.done > {done}", 60, "preview after roughness macro")
+        rough_after = page.eval(rough)
+        span = page.eval("[window.pbrgen.state.params.roughness_min, window.pbrgen.state.params.roughness_max]")
+        check("simple: roughness fires /api/run and changes the roughness map",
+              httpd.state.run_count > runs and rough_after != rough_before,
+              f"runs {runs} -> {httpd.state.run_count}, roughness min/max {span}")
+
+        # 5. "Ver no avançado".
+        page.eval("document.querySelector('[data-macro=relief_depth] .foot .link').click()")
+        shown = page.eval("""[...document.querySelectorAll('.control')]
+            .filter(c => !c.hidden && !c.closest('details').hidden).map(c => c.dataset.key).sort()""")
+        expected_keys = sorted(["normal_strength", "ao_strength", "cavity_strength", "curvature_strength"])
+        badges = page.eval("[...document.querySelectorAll('.control .badge')].filter(b => !b.hidden).length")
+        check("'Ver no avançado' shows the parameters the macro moved",
+              page.eval("window.pbrgen.state.mode") == "advanced" and shown == expected_keys and badges >= 4,
+              f"shown {shown}, {badges} macro badges")
+
+        # 6. Advanced: search.
+        page.eval("""(() => { const s = document.getElementById('param-search'); s.value = 'rachadura';
+            s.dispatchEvent(new Event('input')); })()""")
+        found = page.eval("""[...document.querySelectorAll('.control')]
+            .filter(c => !c.hidden && !c.closest('details').hidden).map(c => c.dataset.key)""")
+        check("advanced: search filters the parameters", "photo_crevice_strength" in found and len(found) <= 5,
+              f"'rachadura' -> {found}")
+        page.eval("""(() => { const s = document.getElementById('param-search'); s.value = '';
+            s.dispatchEvent(new Event('input')); })()""")
+
+        # 7. Advanced: help popover.
+        page.eval("document.querySelector('.control[data-key=normal_strength] .help-btn').click()")
+        help_text = page.eval("(() => { const h = document.querySelector('.control[data-key=normal_strength] .help'); "
+                              "return h.hidden ? '' : h.textContent; })()")
+        check("advanced: help opens with text, affected maps, range, tip and default",
+              "Multiplicador da inclinação" in help_text and "Faixa típica" in help_text and "Dica" in help_text,
+              help_text[:90])
+
+        # 8. Advanced slider.
+        done = page.eval("window.pbrgen.done")
+        page.eval("""(() => { const r = document.querySelector('.control[data-key=normal_strength] input[type=range]');
             r.value = 14; r.dispatchEvent(new Event('input', {bubbles: true})); return r.value; })()""")
         page.wait(f"window.pbrgen.done > {done}", 60, "preview after slider")
         after_slider = canvas_hash(page)
         cached = page.eval("document.getElementById('stats').textContent")
-        check("slider fires /api/run and changes the viewport",
-              httpd.state.run_count > runs_before and after_slider != first,
-              f"runs {runs_before} -> {httpd.state.run_count}, canvas {first} -> {after_slider}, "
+        check("advanced: slider fires /api/run and changes the viewport", after_slider != after_relief,
+              f"canvas {after_relief} -> {after_slider}, "
               f"normal_strength={page.eval('window.pbrgen.state.params.normal_strength')}, "
-              f"stats say '{cached[cached.find('cached'):].strip()}'")
+              f"stats say '{cached[cached.find('cache'):].strip()}'")
 
         # 3. Mesh switch.
         page.eval("(() => { const m = document.getElementById('mesh'); m.value = 'sphere'; "
@@ -241,6 +309,22 @@ def main():
         expected = {f"{info['stem']}_{s}.png" for s in ("Height", "Normal", "AO", "Roughness", "MaskMap", "Albedo")}
         check("export writes the maps", expected <= set(files) and f"{info['stem']}_params.json" in files,
               f"{len(files)} files in {export_dir}")
+
+        # 13. 1280 px wide: no horizontal scroll.
+        page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
+        page.eval("new Promise(r => setTimeout(r, 300))")
+        widths = page.eval("[document.documentElement.scrollWidth, document.documentElement.clientWidth, "
+                           "document.getElementById('topbar').scrollWidth, "
+                           "document.getElementById('topbar').clientWidth]")
+        check("1280 px wide: no horizontal scroll", widths[0] <= widths[1] and widths[2] <= widths[3],
+              f"page {widths[0]}/{widths[1]}, top bar {widths[2]}/{widths[3]}")
+
+        # 14. Language switch.
+        page.eval("document.querySelector('#lang-switch [data-lang=en]').click()")
+        title = page.eval("document.querySelector('#step-adjust h2').textContent")
+        help_en = page.eval("document.querySelector('.control[data-key=normal_strength] .help').textContent")
+        check("language switch turns the UI to English", "Adjust" in title and "Slope multiplier" in help_en,
+              f"step title '{title}'")
 
         shot = page.call("Page.captureScreenshot", format="png")
         target = os.path.join(ROOT, "out", "app", "screenshots", "ui_smoke.png")

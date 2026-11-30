@@ -1,21 +1,47 @@
-// pbrgen web UI: builds the controls from /api/params, runs previews through /api/run, shows them in the viewer.
+// pbrgen web UI. State: a base (defaults + the loaded preset), explicit overrides (advanced controls, export step,
+// input kind) and simple-mode macros. The parameters sent to /api/run are effectiveParams(base, overrides, macros),
+// the same order as `pbrgen generate -p PRESET --set ... --macro ...`.
 import { Viewer } from "./viewer.js";
+import { AdvancedPanel } from "./advanced.js";
+import { MACROS, applyMacros, effectiveParams } from "./macros.js";
+import { applyI18n, language, setLanguage, t } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
 const THUMB_ORDER = ["albedo", "height", "normal", "ao", "curvature", "cavity", "roughness", "smoothness", "mask",
                      "packed"];
+// Export step: which *_enabled parameter writes which map.
+const EXPORT_MAPS = [["normal_enabled", "normal"], ["ao_enabled", "ao"], ["roughness_enabled", "roughness"],
+                     ["pack_enabled", "packed"], ["curvature_enabled", "curvature"], ["cavity_enabled", "cavity"],
+                     ["smoothness_enabled", "smoothness"], ["mask_enabled", "mask"], ["albedo_enabled", "albedo"]];
+
+const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = (value) => structuredClone(value);
 
 const state = {
-  schema: {},        // key -> {default, doc, choices, type, group, range}
-  params: {},        // current values
-  upload: null,      // {id, name, stem, path, width, height}
-  runSequence: 0,    // drops stale responses
-  lastMaps: {},
-  controls: {},      // key -> {set(value), element}
+  schema: {},
+  defaults: {},
+  base: {},           // defaults + preset
+  presetName: "default",
+  overrides: {},
+  macros: {},
+  params: {},         // effective
+  macroMoved: new Set(),
+  kindChosen: false,  // the user (or a preset) picked the input kind: do not auto-detect it
+  upload: null,
+  mode: "simple",
+  macroFilter: null,  // macro name whose parameters the advanced panel shows
+  selectedMap: "height",
+  lastResult: null,
+  lastExport: null,
+  runSequence: 0,
 };
 
 const viewer = new Viewer($("viewport"));
+let advanced = null;
+
+function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
+function storageSet(key, value) { try { localStorage.setItem(key, value); } catch { /* private window */ } }
 
 // ------------------------------------------------------------------------------------------------------------
 // API
@@ -32,142 +58,366 @@ const postJson = (path, body) => api(path, {
 });
 
 function showError(message) {
-  const box = $("error");
-  box.hidden = !message;
-  box.textContent = message || "";
+  $("error").hidden = !message;
+  $("error").textContent = message || "";
 }
 
 // ------------------------------------------------------------------------------------------------------------
-// Controls generated from the schema
+// State changes
 
-function sameValue(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+let lastKind = null;
 
-function makeControl(key, info) {
-  const wrap = document.createElement("div");
-  wrap.className = "control";
-  wrap.title = info.doc;
-  const name = document.createElement("span");
-  name.className = "name";
-  name.textContent = key.replace(/^(input|seam|photo|height|normal|ao|curvature|cavity|roughness|mask|pack)_/, "");
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.className = "reset";
-  reset.textContent = "reset";
-  reset.title = `Reset to ${JSON.stringify(info.default)}`;
-  const editor = document.createElement("div");
-  editor.className = "editor";
-  wrap.append(name, reset, editor);
-
-  let set;  // updates the editor from a value without firing a change
-  const commit = (value) => setParam(key, value);
-
-  if (info.choices) {
-    const select = document.createElement("select");
-    for (const choice of info.choices) select.add(new Option(String(choice), String(choice)));
-    select.addEventListener("change", () => commit(info.type === "int" ? Number(select.value) : select.value));
-    editor.append(select);
-    set = (v) => { select.value = String(v); };
-  } else if (info.type === "bool") {
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.addEventListener("change", () => commit(box.checked));
-    editor.append(box);
-    set = (v) => { box.checked = !!v; };
-  } else if (info.type === "int" || info.type === "float") {
-    const [min, max, step] = info.range || [0, 10, info.type === "int" ? 1 : 0.01];
-    const range = document.createElement("input");
-    range.type = "range";
-    Object.assign(range, { min, max, step });
-    const number = document.createElement("input");
-    number.type = "number";
-    number.step = step;
-    const parse = (text) => (info.type === "int" ? Math.round(Number(text)) : Number(text));
-    range.addEventListener("input", () => { number.value = range.value; commit(parse(range.value)); });
-    number.addEventListener("change", () => {
-      if (number.value === "" || Number.isNaN(Number(number.value))) return;
-      range.value = number.value;
-      commit(parse(number.value));
-    });
-    editor.append(range, number);
-    set = (v) => { range.value = v; number.value = v; };
-  } else if (info.type === "list") {
-    const text = document.createElement("input");
-    text.type = "text";
-    text.placeholder = "comma-separated numbers";
-    text.addEventListener("change", () => {
-      const values = text.value.split(",").map((s) => s.trim()).filter(Boolean).map(Number);
-      if (values.some(Number.isNaN)) { showError(`${key}: numbers only`); return; }
-      commit(values);
-    });
-    editor.append(text);
-    set = (v) => { text.value = (v || []).join(", "); };
-  } else {
-    const text = document.createElement("input");
-    text.type = "text";
-    text.spellcheck = false;
-    text.addEventListener("change", () => commit(text.value));
-    editor.append(text);
-    set = (v) => { text.value = v ?? ""; };
+function recompute() {
+  state.params = effectiveParams(state.base, state.overrides, state.macros);
+  const withoutMacros = effectiveParams(state.base, state.overrides, {});
+  state.macroMoved = new Set(Object.keys(state.params).filter((k) => !sameValue(state.params[k], withoutMacros[k])));
+  if (state.params.input_kind !== lastKind) {
+    lastKind = state.params.input_kind;
+    advanced.setKind(lastKind);
+    buildMacros();
+    buildExportMaps();
   }
-
-  reset.addEventListener("click", () => { set(info.default); commit(structuredClone(info.default)); });
-  return { element: wrap, set };
-}
-
-function buildControls() {
-  const groups = {};
-  for (const [key, info] of Object.entries(state.schema)) {
-    (groups[info.group] ||= []).push(key);
-  }
-  const container = $("groups");
-  container.replaceChildren();
-  for (const [group, keys] of Object.entries(groups)) {
-    const details = document.createElement("details");
-    details.className = "group";
-    details.open = ["Input", "Seam", "Height", "Normal"].includes(group);
-    details.innerHTML = `<summary>${group} <span class="count">(${keys.length})</span></summary>`;
-    const body = document.createElement("div");
-    body.className = "group-body";
-    for (const key of keys) {
-      const control = makeControl(key, state.schema[key]);
-      state.controls[key] = control;
-      body.append(control.element);
-    }
-    details.append(body);
-    container.append(details);
-  }
-}
-
-function refreshControl(key) {
-  const control = state.controls[key];
-  control.set(state.params[key]);
-  control.element.classList.toggle("changed", !sameValue(state.params[key], state.schema[key].default));
-}
-
-function setParam(key, value) {
-  state.params[key] = value;
-  refreshControl(key);
-  if (key === "normal_convention") viewer.setFlipGreen(value === "directx");
-  $("convention-note").hidden = state.params.normal_convention !== "directx";
-  updateCli();
-  scheduleRun();
-}
-
-function applyParams(values) {
-  state.params = structuredClone(Object.fromEntries(
-    Object.entries(state.schema).map(([key, info]) => [key, info.default])));
-  for (const [key, value] of Object.entries(values || {})) {
-    if (key in state.schema) state.params[key] = value;
-  }
-  for (const key of Object.keys(state.schema)) refreshControl(key);
+  advanced.refresh(state.params, state.macroMoved);
+  refreshMacros(withoutMacros);
+  refreshInputStep();
+  refreshExportStep();
   viewer.setFlipGreen(state.params.normal_convention === "directx");
   $("convention-note").hidden = state.params.normal_convention !== "directx";
   updateCli();
   scheduleRun();
 }
 
+function setOverride(key, value) {
+  state.overrides[key] = value;
+  if (key === "input_kind") state.kindChosen = true;
+  recompute();
+}
+
+// Back to the default: drop the override if base + macros already give the default, else pin it.
+function resetKey(key, update = true) {
+  delete state.overrides[key];
+  if (!sameValue(effectiveParams(state.base, state.overrides, state.macros)[key], state.defaults[key])) {
+    state.overrides[key] = clone(state.defaults[key]);
+  }
+  if (update) recompute();
+}
+
+function resetAll() {
+  const kind = state.params.input_kind;
+  state.base = clone(state.defaults);
+  state.presetName = "default";
+  state.overrides = { input_kind: kind };
+  state.macros = {};
+  if ([...$("preset-list").options].some((o) => o.value === "default")) $("preset-list").value = "default";
+  recompute();
+}
+
+function loadPreset(name, params) {
+  state.base = { ...clone(state.defaults), ...clone(params) };
+  state.presetName = name;
+  state.overrides = {};
+  state.macros = {};
+  if ("input_kind" in params) state.kindChosen = true;
+  else if (state.params.input_kind) state.overrides.input_kind = state.params.input_kind;
+  recompute();
+}
+
 // ------------------------------------------------------------------------------------------------------------
-// Running
+// Step 1: input
+
+function refreshInputStep() {
+  for (const card of document.querySelectorAll("#kind-cards .card")) {
+    const active = card.dataset.kind === state.params.input_kind;
+    card.classList.toggle("active", active);
+    card.setAttribute("aria-checked", String(active));
+    card.classList.toggle("guessed", Boolean(state.upload) && card.dataset.kind === state.upload.guess_kind);
+  }
+}
+
+function renderFileInfo() {
+  const info = state.upload;
+  const box = $("file-info");
+  if (!info) { box.textContent = t("top.noFile"); return; }
+  box.innerHTML = "";
+  const name = document.createElement("b");
+  name.textContent = info.name;
+  box.append(name, ` · ${info.width}×${info.height} · ${info.channels} ch`);
+  box.title = info.path;
+}
+
+async function uploadFile(file) {
+  if (!file) return;
+  $("file-info").textContent = t("input.uploading", { name: file.name });
+  try {
+    setUpload(await api("/api/upload", { method: "POST", headers: { "X-Filename": file.name }, body: file }));
+  } catch (error) {
+    $("file-info").textContent = t("input.failed");
+    showError(error.message);
+  }
+}
+
+function setUpload(info) {
+  state.upload = info;
+  renderFileInfo();
+  $("drop").classList.add("compact");  // the input is chosen: keep the drop zone as a one-line "replace"
+  $("drop").querySelector("strong").dataset.i18n = "input.replace";
+  applyI18n($("drop"));
+  for (const id of ["export", "export-go", "copy-cli"]) $(id).disabled = false;
+  const url = new URL(window.location.href);
+  url.searchParams.set("upload", info.id);  // a reload keeps the input
+  window.history.replaceState(null, "", url);
+  if (!state.kindChosen && info.guess_kind) state.overrides.input_kind = info.guess_kind;
+  recompute();
+}
+
+async function refreshPresets(select) {
+  const { presets } = await api("/api/presets");
+  $("preset-list").replaceChildren(...presets.map((name) => new Option(name, name)));
+  if (select && presets.includes(select)) $("preset-list").value = select;
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Step 2: simple mode (macros)
+
+const macroRows = {};
+
+function visibleMacros() {
+  return MACROS.filter((m) => !m.kinds || m.kinds.includes(state.params.input_kind));
+}
+
+function chipsFor(maps) {
+  const chips = document.createElement("span");
+  chips.className = "chips";
+  const label = document.createElement("span");
+  label.className = "chips-label";
+  label.textContent = `${t("simple.affects")}:`;
+  chips.append(label);
+  for (const map of maps) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = t(`map.${map}`);
+    chips.append(chip);
+  }
+  return chips;
+}
+
+function buildMacros() {
+  const container = $("macros");
+  container.replaceChildren();
+  for (const key of Object.keys(macroRows)) delete macroRows[key];
+  for (const macro of visibleMacros()) {
+    const row = document.createElement("div");
+    row.className = "macro";
+    row.dataset.macro = macro.name;
+    const head = document.createElement("div");
+    head.className = "macro-head";
+    const label = document.createElement("b");
+    label.textContent = t(`macro.${macro.name}`);
+    head.append(label);
+    row.append(head);
+    let input;
+    let output = null;
+    if (macro.type === "bool") {
+      const toggle = document.createElement("label");
+      toggle.className = "switch";
+      input = document.createElement("input");
+      input.type = "checkbox";
+      const text = document.createElement("span");
+      toggle.append(input, text);
+      head.append(toggle);
+      input.addEventListener("change", () => setMacro(macro, input.checked));
+      output = text;
+    } else {
+      output = document.createElement("output");
+      head.append(output);
+      input = document.createElement("input");
+      input.type = "range";
+      Object.assign(input, { min: macro.min, max: macro.max, step: macro.step });
+      input.addEventListener("input", () => setMacro(macro, Number(input.value)));
+      input.addEventListener("dblclick", () => setMacro(macro, macro.neutral));
+      const ends = document.createElement("div");
+      ends.className = "ends";
+      ends.innerHTML = `<span></span><span></span>`;
+      ends.children[0].textContent = t(`macro.${macro.name}.lo`);
+      ends.children[1].textContent = t(`macro.${macro.name}.hi`);
+      row.append(input, ends);
+    }
+    const desc = document.createElement("div");
+    desc.className = "desc";
+    desc.textContent = t(`macro.${macro.name}.desc`);
+    const foot = document.createElement("div");
+    foot.className = "foot";
+    const see = document.createElement("button");
+    see.type = "button";
+    see.className = "link";
+    see.textContent = t("simple.seeAdvanced");
+    see.addEventListener("click", () => showMacroInAdvanced(macro));
+    foot.append(chipsFor(macro.affects), see);
+    row.append(desc, foot);
+    container.append(row);
+    macroRows[macro.name] = { row, input, output, macro };
+  }
+}
+
+// The value shown for a macro: its own if set, else neutral (seamless: what the preset already does).
+function macroValue(macro, withoutMacros) {
+  const value = state.macros[macro.name];
+  if (value !== undefined && value !== null) return value;
+  if (macro.name === "seamless") return withoutMacros.seam_mode !== "none";
+  return macro.neutral;
+}
+
+function refreshMacros(withoutMacros) {
+  for (const { row, input, output, macro } of Object.values(macroRows)) {
+    const value = macroValue(macro, withoutMacros);
+    if (macro.type === "bool") {
+      input.checked = Boolean(value);
+      output.textContent = value ? t("simple.on") : t("simple.off");
+    } else {
+      input.value = value;
+      output.textContent = Number(value).toFixed(2);
+    }
+    row.classList.toggle("moved", state.macros[macro.name] !== undefined);
+  }
+}
+
+function setMacro(macro, value) {
+  const withoutMacros = effectiveParams(state.base, state.overrides, {});
+  const neutral = macro.name === "seamless" ? withoutMacros.seam_mode !== "none" : macro.neutral;
+  if (value === neutral) delete state.macros[macro.name];
+  else state.macros[macro.name] = value;
+  recompute();
+}
+
+function showMacroInAdvanced(macro) {
+  state.macroFilter = macro.name;
+  setMode("advanced");
+  $("param-search").value = "";
+  applyFilter();
+  advanced.flash(macro.params);
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Step 2: advanced mode
+
+function applyFilter() {
+  const macro = MACROS.find((m) => m.name === state.macroFilter);
+  $("macro-filter").hidden = !macro;
+  if (macro) $("macro-filter-text").textContent = t("adv.filtered", { name: t(`macro.${macro.name}`) });
+  const count = advanced.filter($("param-search").value, macro ? new Set(macro.params) : null);
+  $("no-match").hidden = count > 0;
+}
+
+function setMode(mode) {
+  state.mode = mode === "advanced" ? "advanced" : "simple";
+  storageSet("pbrgen.mode", state.mode);
+  $("simple-panel").hidden = state.mode !== "simple";
+  $("advanced-panel").hidden = state.mode !== "advanced";
+  for (const button of document.querySelectorAll("#mode-switch button")) {
+    button.classList.toggle("active", button.dataset.mode === state.mode);
+  }
+  if (state.mode === "simple") state.macroFilter = null;
+  updateUrl({ mode: state.mode });
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Step 3: export
+
+function buildExportMaps() {
+  const container = $("export-maps");
+  container.replaceChildren();
+  for (const [key, map] of EXPORT_MAPS) {
+    if (map === "albedo" && state.params.input_kind !== "photo") continue;
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.key = key;
+    box.addEventListener("change", () => setOverride(key, box.checked));
+    const text = document.createElement("span");
+    text.textContent = t(`map.${map}`);
+    label.append(box, text);
+    container.append(label);
+  }
+}
+
+function refreshExportStep() {
+  const p = state.params;
+  $("export-convention").value = p.normal_convention;
+  for (const box of $("export-maps").querySelectorAll("input")) box.checked = Boolean(p[box.dataset.key]);
+  const size = $("export-size");
+  if (![...size.options].some((o) => Number(o.value) === p.resize)) size.add(new Option(`${p.resize} px`, p.resize));
+  size.value = String(p.resize);
+  $("export-bits").value = String(p.height_bits);
+  const stem = state.upload ? state.upload.stem : "Texture";
+  if (document.activeElement !== $("export-prefix")) {
+    $("export-prefix").value = p.output_prefix === "Texture" ? stem : p.output_prefix;
+  }
+}
+
+function renderExportLog() {
+  const result = state.lastExport;
+  if (!result) {
+    $("export-summary").textContent = "";
+    $("export-result").textContent = t("export.logEmpty");
+    return;
+  }
+  const names = Object.values(result.files).map((p) => p.split(/[\\/]/).pop());
+  $("export-summary").textContent = `· ${t("export.done", { n: names.length, size: result.size, s: result.total_s })}`;
+  const box = $("export-result");
+  box.replaceChildren();
+  const label = document.createElement("div");
+  label.textContent = `${t("export.folder")} →`;
+  const path = document.createElement("div");
+  path.className = "path";
+  path.textContent = result.out_dir;
+  const list = document.createElement("ul");
+  list.className = "files";
+  for (const name of names) {
+    const item = document.createElement("li");
+    item.textContent = name;
+    list.append(item);
+  }
+  box.append(label, path, list);
+}
+
+async function exportFull() {
+  if (!state.upload) return;
+  for (const id of ["export", "export-go"]) $(id).disabled = true;
+  $("export-summary").textContent = `· ${t("export.running")}`;
+  try {
+    state.lastExport = await postJson("/api/export", { upload_id: state.upload.id, params: state.params });
+    showError("");
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    renderExportLog();
+    for (const id of ["export", "export-go"]) $(id).disabled = false;
+  }
+}
+
+function cliQuote(text) { return /[\s"]/.test(text) ? `"${text.replaceAll('"', '\\"')}"` : text; }
+
+// -p PRESET, then --set for every override that matters, then --macro: rebuilds state.params exactly.
+function cliCommand() {
+  const parts = ["pbrgen", "generate", cliQuote(state.upload ? state.upload.path : "INPUT")];
+  if (state.presetName && state.presetName !== "default") parts.push("-p", state.presetName);
+  for (const [key, value] of Object.entries(state.overrides)) {
+    if (key === "output_prefix" && state.upload && (value === state.upload.stem || value === "Texture")) continue;
+    const without = { ...state.overrides };
+    delete without[key];
+    if (sameValue(effectiveParams(state.base, without, state.macros)[key], value)) continue;
+    parts.push("--set", cliQuote(`${key}=${Array.isArray(value) ? value.join(",") : value}`));
+  }
+  for (const [name, value] of Object.entries(state.macros)) {
+    parts.push("--macro", `${name}=${typeof value === "boolean" ? (value ? "on" : "off") : value}`);
+  }
+  return parts.join(" ");
+}
+
+function updateCli() { $("cli").value = cliCommand(); }
+
+// ------------------------------------------------------------------------------------------------------------
+// Running and the maps panel
 
 let runTimer = null;
 function scheduleRun() {
@@ -185,10 +435,10 @@ async function run() {
     });
     if (sequence !== state.runSequence) return;  // a newer run is on its way
     showError("");
-    state.lastMaps = result.maps;
+    state.lastResult = result;
     await viewer.setMaps(result.maps);
-    renderThumbs(result);
-    renderStats(result);
+    renderThumbs();
+    renderStats();
   } catch (error) {
     if (sequence === state.runSequence) showError(error.message);
   } finally {
@@ -199,100 +449,96 @@ async function run() {
   }
 }
 
-function renderThumbs(result) {
-  const container = $("thumbs");
-  container.replaceChildren();
+function renderThumbs() {
+  const result = state.lastResult;
+  if (!result) return;
   const names = Object.keys(result.maps).sort((a, b) => {
     const ia = THUMB_ORDER.indexOf(a), ib = THUMB_ORDER.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
+  if (!names.includes(state.selectedMap)) state.selectedMap = names.includes("height") ? "height" : names[0];
+  const container = $("thumbs");
+  container.replaceChildren();
   for (const name of names) {
     const item = document.createElement("div");
     item.className = "thumb";
+    item.dataset.map = name;
+    item.classList.toggle("active", name === state.selectedMap);
+    const image = document.createElement("img");
+    image.alt = name;
+    image.src = result.maps[name];
+    const label = document.createElement("div");
+    label.className = "label";
     const seam = result.seam[name];
-    const label = name === "packed" ? "packed (RGB)" : name;
-    item.innerHTML = `<img alt="${name}"><div class="label"><span>${label}</span>` +
-      `<span>${seam == null ? "" : "seam " + seam.toFixed(2)}</span></div>`;
-    item.querySelector("img").src = result.maps[name];
-    item.addEventListener("click", () => openZoom(name, result.maps[name]));
+    label.innerHTML = "<span></span><span></span>";
+    label.children[0].textContent = t(`map.${name}`);
+    label.children[1].textContent = seam == null ? "" : seam.toFixed(2);
+    label.children[1].title = "seam ratio";
+    item.append(image, label);
+    item.addEventListener("click", () => { state.selectedMap = name; renderThumbs(); });
     container.append(item);
   }
+  $("map-preview").hidden = false;
+  $("map-preview-image").src = result.maps[state.selectedMap];
+  $("map-preview-name").textContent = t(`map.${state.selectedMap}`) +
+    (state.selectedMap === "packed" ? " (RGB)" : "");
 }
 
-function renderStats(result) {
+function renderStats() {
+  const result = state.lastResult;
+  if (!result) { $("stats").textContent = t("results.statsEmpty"); return; }
   const rows = Object.entries(result.timings).map(([k, v]) => `<tr><td>${k}</td><td>${(v * 1000).toFixed(0)} ms</td></tr>`);
-  const cached = result.cached_stages.length ? result.cached_stages.join(", ") : "none";
+  const cached = result.cached_stages.length ? result.cached_stages.join(", ") : t("stats.none");
   $("stats").innerHTML =
     `<table>${rows.join("")}` +
-    `<tr><td><b>pipeline</b></td><td><b>${(result.total_s * 1000).toFixed(0)} ms</b></td></tr>` +
-    `<tr><td>png encode</td><td>${(result.encode_s * 1000).toFixed(0)} ms</td></tr></table>` +
-    `<div>preview ${result.size} px (export ${result.full_size} px)</div><div>cached: ${cached}</div>`;
+    `<tr><td><b>${t("stats.pipeline")}</b></td><td><b>${(result.total_s * 1000).toFixed(0)} ms</b></td></tr>` +
+    `<tr><td>${t("stats.encode")}</td><td>${(result.encode_s * 1000).toFixed(0)} ms</td></tr></table>` +
+    `<div>${t("stats.preview", { a: result.size, b: result.full_size })}</div>` +
+    `<div>${t("stats.cached", { list: cached })}</div>`;
 }
 
-function openZoom(name, url) {
-  $("zoom-title").textContent = `${name} — 2x2 tiled`;
+function openZoom() {
+  const url = state.lastResult?.maps[state.selectedMap];
+  if (!url) return;
+  $("zoom-title").textContent = t("zoom.title", { name: t(`map.${state.selectedMap}`) });
   $("zoom-image").style.backgroundImage = `url(${url})`;
   $("zoom").showModal();
 }
 
 // ------------------------------------------------------------------------------------------------------------
-// Input, presets, export, CLI
+// Language, URL, bindings
 
-async function uploadFile(file) {
-  if (!file) return;
-  $("input-info").textContent = `uploading ${file.name}…`;
-  try {
-    setUpload(await api("/api/upload", { method: "POST", headers: { "X-Filename": file.name }, body: file }));
-  } catch (error) {
-    $("input-info").textContent = "upload failed";
-    showError(error.message);
-  }
+function updateUrl(values) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(values)) url.searchParams.set(key, value);
+  window.history.replaceState(null, "", url);
 }
 
-async function refreshPresets(select) {
-  const { presets } = await api("/api/presets");
-  const list = $("preset-list");
-  list.replaceChildren(...presets.map((name) => new Option(name, name)));
-  if (select && presets.includes(select)) list.value = select;
-}
-
-function cliQuote(text) { return /[\s"]/.test(text) ? `"${text.replaceAll('"', '\\"')}"` : text; }
-
-function cliCommand() {
-  const input = state.upload ? state.upload.path : "INPUT";
-  const parts = ["pbrgen", "generate", cliQuote(input)];
-  for (const [key, info] of Object.entries(state.schema)) {
-    let value = state.params[key];
-    if (sameValue(value, info.default)) continue;
-    if (key === "output_prefix" && state.upload && value === state.upload.stem) continue;
-    if (Array.isArray(value)) value = value.join(",");
-    parts.push("--set", cliQuote(`${key}=${value}`));
+function setLang(lang) {
+  setLanguage(lang);
+  storageSet("pbrgen.lang", language());
+  for (const button of document.querySelectorAll("#lang-switch button")) {
+    button.classList.toggle("active", button.dataset.lang === language());
   }
-  return parts.join(" ");
-}
-
-function updateCli() { $("cli").value = cliCommand(); }
-
-async function exportFull() {
-  if (!state.upload) return;
-  $("export").disabled = true;
-  $("export-result").textContent = "exporting…";
-  try {
-    const result = await postJson("/api/export", { upload_id: state.upload.id, params: state.params });
-    // One folder line, then file names only: full paths for every file pushed the thumbnails off screen.
-    const names = Object.values(result.files).map((p) => p.split(/[\\/]/).pop());
-    $("export-result").innerHTML = `<div>${result.size} px in ${result.total_s} s →</div>` +
-      `<div class="path">${result.out_dir}</div><div class="files">${names.join(", ")}</div>`;
-  } catch (error) {
-    $("export-result").textContent = "";
-    showError(error.message);
-  } finally {
-    $("export").disabled = false;
+  applyI18n();
+  if (advanced) {
+    const helpOpen = [...advanced.helpOpen];
+    advanced.build();
+    for (const key of helpOpen) advanced.toggleHelp(key, true);
+    applyFilter();
+    buildMacros();
+    buildExportMaps();
+    recompute();
+    renderFileInfo();
+    renderThumbs();
+    renderStats();
+    renderExportLog();
   }
+  updateUrl({ lang: language() });
 }
 
 function bindViewerBar() {
-  const bindRange = (id, apply, format = (v) => v) => {
+  const bindRange = (id, apply, format) => {
     const input = $(id);
     const output = input.nextElementSibling;
     const update = () => { output.textContent = format(Number(input.value)); apply(Number(input.value)); };
@@ -315,8 +561,16 @@ function bindViewerBar() {
   $("mesh").addEventListener("change", (e) => viewer.setMesh(e.target.value));
   $("wireframe").addEventListener("change", (e) => viewer.setWireframe(e.target.checked));
   for (const box of document.querySelectorAll("[data-map]")) {
-    box.addEventListener("change", () => viewer.setEnabled(box.dataset.map, box.checked));
+    if (box.tagName === "INPUT") box.addEventListener("change", () => viewer.setEnabled(box.dataset.map, box.checked));
   }
+  for (const tab of document.querySelectorAll(".vb-tabs button")) {
+    tab.addEventListener("click", () => openViewerPanel(tab.classList.contains("active") ? null : tab.dataset.panel));
+  }
+}
+
+function openViewerPanel(name) {
+  for (const tab of document.querySelectorAll(".vb-tabs button")) tab.classList.toggle("active", tab.dataset.panel === name);
+  for (const panel of document.querySelectorAll(".vb-panel")) panel.hidden = panel.dataset.panel !== name;
 }
 
 function bindInputs() {
@@ -326,23 +580,36 @@ function bindInputs() {
   $("file").addEventListener("change", (e) => uploadFile(e.target.files[0]));
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-  drop.addEventListener("drop", (e) => {
-    e.preventDefault();
-    drop.classList.remove("over");
-    uploadFile(e.dataTransfer.files[0]);
-  });
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); uploadFile(e.dataTransfer.files[0]); });
   document.body.addEventListener("dragover", (e) => e.preventDefault());
   document.body.addEventListener("drop", (e) => { e.preventDefault(); uploadFile(e.dataTransfer.files[0]); });
 
+  for (const card of document.querySelectorAll("#kind-cards .card")) {
+    card.addEventListener("click", () => setOverride("input_kind", card.dataset.kind));
+  }
   $("preset-load").addEventListener("click", async () => {
-    try {
-      const { params } = await api(`/api/presets/${encodeURIComponent($("preset-list").value)}`);
-      applyParams(params);
-    } catch (error) { showError(error.message); }
+    const name = $("preset-list").value;
+    try { loadPreset(name, (await api(`/api/presets/${encodeURIComponent(name)}`)).params); }
+    catch (error) { showError(error.message); }
   });
+  for (const button of document.querySelectorAll("#mode-switch button")) {
+    button.addEventListener("click", () => { setMode(button.dataset.mode); if (state.mode === "advanced") applyFilter(); });
+  }
+  for (const button of document.querySelectorAll("#lang-switch button")) {
+    button.addEventListener("click", () => setLang(button.dataset.lang));
+  }
+  $("macros-reset").addEventListener("click", () => { state.macros = {}; recompute(); });
+  $("param-search").addEventListener("input", () => { state.macroFilter = null; applyFilter(); });
+  $("macro-filter-clear").addEventListener("click", () => { state.macroFilter = null; applyFilter(); });
+  $("reset-all").addEventListener("click", resetAll);
+
+  $("export-convention").addEventListener("change", (e) => setOverride("normal_convention", e.target.value));
+  $("export-size").addEventListener("change", (e) => setOverride("resize", Number(e.target.value)));
+  $("export-bits").addEventListener("change", (e) => setOverride("height_bits", Number(e.target.value)));
+  $("export-prefix").addEventListener("change", (e) => setOverride("output_prefix", e.target.value.trim() || "Texture"));
   $("preset-save").addEventListener("click", async () => {
     const name = $("preset-name").value.trim();
-    if (!name) { showError("type a preset name"); return; }
+    if (!name) { showError(t("error.presetName")); return; }
     const overwrite = $("preset-overwrite").checked ? "?overwrite=1" : "";
     const params = { ...state.params };
     if (state.upload && params.output_prefix === state.upload.stem) delete params.output_prefix;
@@ -354,48 +621,71 @@ function bindInputs() {
   });
   $("preview-size").addEventListener("change", scheduleRun);
   $("export").addEventListener("click", exportFull);
+  $("export-go").addEventListener("click", exportFull);
   $("copy-cli").addEventListener("click", async () => {
     updateCli();
     try { await navigator.clipboard.writeText($("cli").value); } catch { $("cli").select(); }
+    $("copy-cli").textContent = t("top.copied");
+    setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
   });
+  $("map-preview-image").addEventListener("click", openZoom);
+  $("map-zoom").addEventListener("click", openZoom);
   $("zoom-close").addEventListener("click", () => $("zoom").close());
   $("zoom").addEventListener("click", (e) => { if (e.target === $("zoom")) $("zoom").close(); });
 }
 
 // Hook for tests and screenshots: window.pbrgen.done is the number of finished preview runs.
-window.pbrgen = { state, viewer, done: 0 };
+window.pbrgen = { state, viewer, done: 0, applyMacros, effectiveParams, MACROS, get advanced() { return advanced; } };
 
-function setUpload(info) {
-  state.upload = info;
-  $("input-info").textContent = `${info.name} — ${info.width}x${info.height}, ${info.channels} ch`;
-  $("export").disabled = false;
-  $("copy-cli").disabled = false;
-  const url = new URL(window.location.href);
-  url.searchParams.set("upload", info.id);  // a reload keeps the input
-  window.history.replaceState(null, "", url);
-  updateCli();
-  scheduleRun();
-}
-
+// URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name>, ?mode=simple|advanced,
+// ?lang=pt|en, ?m_<macro>=<value> sets a macro, ?q=<search>, ?help=<param> opens its help, ?panel=mesh|light|display,
+// ?mesh=sphere&tiling=2&az=150&el=20&displace=0.08 set the viewer.
 async function init() {
+  const query = new URLSearchParams(window.location.search);
+  setLanguage(query.get("lang") || storageGet("pbrgen.lang") || "pt");
+  for (const button of document.querySelectorAll("#lang-switch button")) {
+    button.classList.toggle("active", button.dataset.lang === language());
+  }
+  applyI18n();
   state.schema = await api("/api/params");
-  buildControls();
+  state.defaults = Object.fromEntries(Object.entries(state.schema).map(([key, info]) => [key, clone(info.default)]));
+  state.base = clone(state.defaults);
+  advanced = new AdvancedPanel($("groups"), state.schema, {
+    onChange: setOverride,
+    onReset: resetKey,
+    onResetGroup: (keys) => { for (const key of keys) resetKey(key, false); recompute(); },
+    onError: showError,
+  });
+  advanced.build();
   bindViewerBar();
   bindInputs();
-  // URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name> loads a preset,
-  // ?mesh=sphere&tiling=2 set the viewer.
-  const query = new URLSearchParams(window.location.search);
+  setMode(query.get("mode") || storageGet("pbrgen.mode") || "simple");
+
   const preset = query.get("preset");
-  applyParams(preset ? (await api(`/api/presets/${encodeURIComponent(preset)}`)).params : {});
+  if (preset) {
+    const { params } = await api(`/api/presets/${encodeURIComponent(preset)}`);
+    state.base = { ...clone(state.defaults), ...params };
+    state.presetName = preset;
+    state.kindChosen = "input_kind" in params;
+  }
+  for (const macro of MACROS) {
+    const raw = query.get(`m_${macro.name}`);
+    if (raw === null) continue;
+    state.macros[macro.name] = macro.type === "bool" ? ["1", "true", "on"].includes(raw) : Number(raw);
+  }
+  recompute();
   await refreshPresets(preset || "default");
   for (const [id, key] of [["mesh", "mesh"], ["tiling", "tiling"], ["light-azimuth", "az"], ["light-elevation", "el"],
                            ["displacement", "displace"]]) {
     if (query.has(key)) { $(id).value = query.get(key); $(id).dispatchEvent(new Event(id === "mesh" ? "change" : "input")); }
   }
+  if (query.get("panel")) openViewerPanel(query.get("panel"));
+  if (query.get("q")) { $("param-search").value = query.get("q"); applyFilter(); }
+  if (query.get("help")) advanced.openHelp(query.get("help"));
   if (query.get("upload")) {
     try { setUpload(await api(`/api/uploads/${encodeURIComponent(query.get("upload"))}`)); }
-    catch (error) { showError(`${error.message}`); }
+    catch (error) { showError(error.message); }
   }
 }
 
-init().catch((error) => showError(`startup failed: ${error.message}`));
+init().catch((error) => showError(t("error.startup", { msg: error.message })));
