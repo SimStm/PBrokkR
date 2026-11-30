@@ -1,0 +1,286 @@
+"""Command line interface.
+
+    pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--kind height|photo|normal] [--size N]
+                    [--sheet]
+    pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--kind ...] [--size N] [--sheet]
+    pbrgen params [--json]
+    pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--force]
+
+PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
+Every run writes <prefix>_params.json next to its outputs: the exact parameters used, itself a preset, so
+`pbrgen generate INPUT -p <prefix>_params.json` reproduces the run.
+
+Exit codes: 0 success, 1 the run failed, 2 bad usage (unknown key, bad value, missing input).
+"""
+import argparse
+import glob
+import json
+import os
+import sys
+import time
+import typing
+from dataclasses import fields
+
+from . import __version__, pipeline
+from .params import Params, describe, save_json
+from .sheet import contact_sheet
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PRESETS_DIR = os.path.join(PROJECT_ROOT, "presets")
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".webp")
+_FIELD_TYPES = {f.name: f.type for f in fields(Params)}
+
+
+class UsageError(Exception):
+    """Bad input from the user: reported without a traceback, exit code 2."""
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Parameters
+
+def _type_of(key):
+    hint = _FIELD_TYPES[key]
+    if isinstance(hint, str):  # annotations may be strings
+        hint = {"int": int, "float": float, "bool": bool, "str": str, "list": list}[hint]
+    return typing.get_origin(hint) or hint
+
+
+def parse_value(key, text):
+    """Parses a --set value into the type of parameter `key`."""
+    if key not in _FIELD_TYPES:
+        raise UsageError(f"unknown parameter '{key}' (see `pbrgen params`)")
+    kind = _type_of(key)
+    text = text.strip()
+    try:
+        if kind is bool:
+            lowered = text.lower()
+            if lowered in ("1", "true", "yes", "on"):
+                return True
+            if lowered in ("0", "false", "no", "off"):
+                return False
+            raise ValueError("expected true/false")
+        if kind is int:
+            return int(text)
+        if kind is float:
+            return float(text)
+        if kind is list:
+            text = text.strip("[]")
+            return [float(item) for item in text.split(",") if item.strip()]
+        return text
+    except ValueError as exc:
+        raise UsageError(f"bad value for {key}: '{text}' ({exc})") from None
+
+
+def parse_overrides(pairs):
+    overrides = {}
+    for pair in pairs or []:
+        if "=" not in pair:
+            raise UsageError(f"--set expects KEY=VALUE, got '{pair}'")
+        key, value = pair.split("=", 1)
+        key = key.strip().replace("-", "_")
+        overrides[key] = parse_value(key, value)
+    return overrides
+
+
+def resolve_preset_path(name_or_path):
+    candidates = [name_or_path, os.path.join(PRESETS_DIR, name_or_path),
+                  os.path.join(PRESETS_DIR, name_or_path + ".json")]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    raise UsageError(f"preset not found: '{name_or_path}' (a JSON path or a name in {PRESETS_DIR})")
+
+
+def load_preset_dict(name_or_path):
+    if not name_or_path:
+        return {}
+    path = resolve_preset_path(name_or_path)
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except json.JSONDecodeError as exc:
+        raise UsageError(f"preset {path} is not valid JSON: {exc}") from None
+    if not isinstance(data, dict):
+        raise UsageError(f"preset {path} must hold a JSON object")
+    data.pop("$comment", None)
+    return data
+
+
+def build_params(preset=None, overrides=None, default_prefix=None):
+    """Defaults <- preset <- overrides. The prefix falls back to default_prefix if neither sets it."""
+    data = load_preset_dict(preset)
+    data.update(overrides or {})
+    # The default prefix "Texture" in a preset means "not chosen": name the outputs after the input instead.
+    if default_prefix and data.get("output_prefix", Params.output_prefix) == Params.output_prefix:
+        data["output_prefix"] = default_prefix
+    try:
+        return Params.from_dict(data)
+    except (KeyError, ValueError, TypeError) as exc:
+        message = exc.args[0] if exc.args else str(exc)
+        raise UsageError(f"invalid parameters: {message}") from None
+
+
+def _common_overrides(args):
+    overrides = parse_overrides(args.set)
+    if args.kind:
+        overrides["input_kind"] = args.kind
+    if args.size is not None:
+        overrides["resize"] = args.size
+    return overrides
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Commands
+
+def generate_one(input_path, params, out_dir, sheet=False, out=None):
+    out = out or sys.stdout  # resolved per call, so redirected stdout is honoured
+    if not os.path.isfile(input_path):
+        raise UsageError(f"input not found: {input_path}")
+    timings = {}
+    start = time.perf_counter()
+    try:
+        maps = pipeline.run(params, input_path, timings)
+    except (OSError, ValueError) as exc:
+        raise UsageError(f"cannot process {input_path}: {exc}") from None
+    derive_seconds = time.perf_counter() - start
+    start = time.perf_counter()
+    written = pipeline.write_outputs(maps, out_dir, params)
+    params_path = os.path.join(out_dir, f"{params.output_prefix}_params.json")
+    save_json(params, params_path)
+    written["params"] = params_path
+    if sheet:
+        sheet_path = os.path.join(out_dir, f"{params.output_prefix}_sheet.png")
+        contact_sheet([(f"{os.path.basename(input_path)} ({params.input_kind})", maps)], sheet_path)
+        written["sheet"] = sheet_path
+    write_seconds = time.perf_counter() - start
+
+    height = maps["height"]
+    print(f"{os.path.normpath(input_path)} -> {os.path.normpath(out_dir)}  [{params.input_kind}, {height.shape[1]}x{height.shape[0]}]", file=out)
+    steps = ", ".join(f"{k} {v:.3f}" for k, v in timings.items() if v >= 0.0005)
+    print(f"  time: derive {derive_seconds:.2f} s ({steps}); write {write_seconds:.2f} s", file=out)
+    for name in written:
+        print(f"  {name:<11} {os.path.normpath(written[name])}", file=out)
+    return written
+
+
+def cmd_generate(args):
+    stem = os.path.splitext(os.path.basename(args.input))[0]
+    params = build_params(args.preset, _common_overrides(args), default_prefix=stem)
+    out_dir = args.out or os.path.join("out", stem)
+    generate_one(args.input, params, out_dir, args.sheet)
+    return 0
+
+
+def find_inputs(pattern):
+    if os.path.isdir(pattern):
+        paths = [os.path.join(pattern, name) for name in sorted(os.listdir(pattern))]
+    else:
+        paths = sorted(glob.glob(pattern, recursive=True))
+    return [p for p in paths if os.path.isfile(p) and p.lower().endswith(IMAGE_EXTENSIONS)]
+
+
+def cmd_batch(args):
+    inputs = find_inputs(args.inputs)
+    if not inputs:
+        raise UsageError(f"no images match '{args.inputs}'")
+    overrides = _common_overrides(args)
+    failures = 0
+    start = time.perf_counter()
+    for path in inputs:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        # Each input gets its own prefix so outputs never collide in the shared out_dir.
+        params = build_params(args.preset, dict(overrides, output_prefix=stem))
+        try:
+            generate_one(path, params, args.out, args.sheet)
+        except UsageError as exc:
+            failures += 1
+            print(f"error: {exc}", file=sys.stderr)
+    print(f"batch: {len(inputs) - failures}/{len(inputs)} done in {time.perf_counter() - start:.2f} s")
+    return 1 if failures else 0
+
+
+def cmd_params(args):
+    info = describe()
+    if args.json:
+        print(json.dumps(info, indent=2, default=list))
+        return 0
+    for key, entry in info.items():
+        choices = f"  {{{', '.join(str(c) for c in entry['choices'])}}}" if entry["choices"] else ""
+        print(f"{key} = {json.dumps(entry['default'])}{choices}")
+        print(f"    {entry['doc']}")
+    return 0
+
+
+def cmd_preset_new(args):
+    name = args.name[:-5] if args.name.endswith(".json") else args.name
+    if not name or any(c in name for c in "/\\:"):
+        raise UsageError(f"preset name must be a plain file name, got '{args.name}'")
+    path = os.path.join(PRESETS_DIR, name + ".json")
+    if os.path.exists(path) and not args.force:
+        raise UsageError(f"preset exists: {path} (use --force to overwrite)")
+    overrides = parse_overrides(args.set)
+    params = build_params(args.from_preset, overrides)
+    data = params.to_dict()
+    if "output_prefix" not in overrides:
+        data.pop("output_prefix")  # a preset is for many inputs: outputs are named after each input
+    os.makedirs(PRESETS_DIR, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    print(path)
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------------------------
+
+def _add_run_options(parser):
+    parser.add_argument("-o", "--out", help="output directory (generate: default out/<input name>)")
+    parser.add_argument("--set", action="append", metavar="KEY=VALUE",
+                        help="override a parameter; repeatable; lists as comma-separated numbers")
+    parser.add_argument("--kind", choices=("height", "photo", "normal"), help="shortcut for --set input_kind=...")
+    parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
+    parser.add_argument("--sheet", action="store_true", help="also write a labelled contact sheet")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="pbrgen", description="Tileable PBR maps from a height, photo or normal map.")
+    parser.add_argument("--version", action="version", version=f"pbrgen {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    generate = commands.add_parser("generate", help="derive the maps of one image")
+    generate.add_argument("input")
+    generate.add_argument("-p", "--preset", help="preset JSON path or name in presets/")
+    _add_run_options(generate)
+    generate.set_defaults(handler=cmd_generate)
+
+    batch = commands.add_parser("batch", help="derive the maps of every image in a folder or glob")
+    batch.add_argument("inputs", help="folder, or glob such as 'textures/*_Albedo.jpg'")
+    batch.add_argument("-p", "--preset", required=True)
+    _add_run_options(batch)
+    batch.set_defaults(handler=cmd_batch)
+
+    params_cmd = commands.add_parser("params", help="list every parameter with default, choices and doc")
+    params_cmd.add_argument("--json", action="store_true")
+    params_cmd.set_defaults(handler=cmd_params)
+
+    preset = commands.add_parser("preset", help="manage presets")
+    preset_commands = preset.add_subparsers(dest="preset_command", required=True)
+    preset_new = preset_commands.add_parser("new", help="write presets/NAME.json")
+    preset_new.add_argument("name")
+    preset_new.add_argument("--from", dest="from_preset", help="start from this preset instead of the defaults")
+    preset_new.add_argument("--set", action="append", metavar="KEY=VALUE")
+    preset_new.add_argument("--force", action="store_true", help="overwrite an existing preset")
+    preset_new.set_defaults(handler=cmd_preset_new)
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "batch" and not args.out:
+        parser.error("batch needs -o OUT_DIR")
+    try:
+        return args.handler(args)
+    except UsageError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2

@@ -15,17 +15,41 @@ $env:PIP_CACHE_DIR = "$PWD\.cache\pip"
 
 ## Use
 
+`pbrgen.cmd` (Windows) and `pbrgen.sh` (macOS, Linux, Git Bash) run the CLI with the project venv from any folder;
+`python -m pbrgen` does the same from this folder.
+
 ```powershell
-.venv\Scripts\python -m pytest -q tests
-.venv\Scripts\python scripts\validate_step1.py [height.png ...]
+# One image. -p takes a JSON path or a name in presets/. Outputs are named after the input.
+.\pbrgen.cmd generate rock.jpg -p photo_rock -o outock --sheet
+
+# Override any parameter (lists as comma-separated numbers); --kind and --size are shortcuts.
+.\pbrgen.cmd generate foam.png -p foam_mat --set normal_convention=directx --set ao_radii=4,12,32 --size 512
+
+# Every image of a folder or glob.
+.\pbrgen.cmd batch "textures\*_Albedo.jpg" -p photo_rock -o outatch
+
+# All parameters with default, allowed values and doc; write a new preset into presets/.
+.\pbrgen.cmd params
+.\pbrgen.cmd preset new my_rock --from photo_rock --set normal_strength=10
 ```
+
+Each run writes `<prefix>_params.json` next to its maps: the exact parameters used. Passing it back with `-p`
+reproduces the run byte for byte. Exit codes: 0 success, 1 a run failed, 2 bad usage (unknown key, bad value,
+missing input or preset).
+
+Presets: `default`, `photo_rock` (photo or albedo of rock and ground), `foam_mat` (soft lumpy height, offset_blend),
+`from_normal` (integrate a normal map), `synthetic_smooth` (broad smooth heights).
+
+From Python:
 
 ```python
 from pbrgen import params, pipeline
-p = params.load_json("presets/default.json")
-maps = pipeline.run(p, "rock_height.png")
+p = params.load_json("presets/photo_rock.json")
+maps = pipeline.run(p, "rock.jpg")
 pipeline.write_outputs(maps, "out/rock", p)
 ```
+
+Tests: `.venv\Scripts\python -m pytest -q tests`
 
 ## Inputs
 
@@ -42,6 +66,7 @@ the seam), `mirror` (reference). `seam_target = "height"` applies it to the esti
 
 - Step 1: core library (io, filters, derive, params, pipeline). `scripts/validate_step1.py`
 - Step 2: seamless input, height from a photo, height from a normal map. `scripts/validate_step2.py`
-- Later: command line interface, web app.
+- Step 3: command line interface (`pbrgen/cli.py`) and presets.
+- Later: web app.
 
 Normal maps: OpenGL (green up, Unity) by default, `normal_convention = "directx"` for green down.
