@@ -15,8 +15,10 @@ from pbrgen import filters, io, pipeline, synthetic  # noqa: E402
 from pbrgen.params import Params, load_json  # noqa: E402
 from pbrgen.sheet import contact_sheet  # noqa: E402
 
-DEFAULT_REAL = (r"G:\_Projetos\Unity\Driver2Driving\Driver2Driving\Assets\ArcadeWeatherPhysics\Defaults"
-                r"\Textures\AWPFoamMatHeight.png")
+# Sample textures and capture folders come from the Driver2Driving project (a sibling checkout by default).
+D2D = os.environ.get("PBRGEN_D2D_ROOT", os.path.join(os.path.dirname(ROOT), "Driver2Driving", "Driver2Driving"))
+DEFAULT_REAL = os.path.join(D2D, "Assets", "ArcadeWeatherPhysics", "Defaults", "Textures",
+                            "AWPFoamMatHeight.png")
 
 
 def process(label, image, params, out_dir):

@@ -21,7 +21,8 @@ from pbrgen.params import Params, load_json, save_json  # noqa: E402
 from pbrgen.sheet import lit_preview  # noqa: E402
 from pbrgen import derive  # noqa: E402
 
-D2D = r"G:\_Projetos\Unity\Driver2Driving\Driver2Driving"
+# Sample textures and capture folders come from the Driver2Driving project (a sibling checkout by default).
+D2D = os.environ.get("PBRGEN_D2D_ROOT", os.path.join(os.path.dirname(ROOT), "Driver2Driving", "Driver2Driving"))
 ASSET = os.path.join(D2D, r"Assets\ArcadeWeatherPhysics\Defaults\Textures\AWPFoamMatHeight.png")
 CAPTURES = os.path.join(D2D, r"Captures\pbrgen\foam_variants")
 OUT = os.path.join(ROOT, "out", "awp_foam_variants")

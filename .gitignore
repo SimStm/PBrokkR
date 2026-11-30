@@ -1,6 +1,39 @@
+# Local environment: the venv and the pip cache live inside the repo (nothing is installed on C:).
 .venv/
+venv/
 .cache/
+.env
+.env.*
+
+# Generated outputs: CLI runs, comparison sheets, web app exports and its upload session folder (out/app/session).
 out/
+tmp/
+temp/
+*.tmp
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Logs
+*.log
+
+# Node (only used to run tests/js/check_macros.mjs; no packages are installed)
+node_modules/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store

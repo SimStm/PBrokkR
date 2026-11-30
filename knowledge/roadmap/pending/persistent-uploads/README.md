@@ -1,0 +1,26 @@
+---
+type: Concept
+title: "Uploads that survive a server restart"
+description: "Uploads that survive a server restart."
+tags: [roadmap, persistent-uploads]
+---
+
+# Uploads that survive a server restart
+
+**Status:** proposed · **Priority:** 2 · **Created:** 2026-11-30 · **Updated:** 2026-11-30 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
+
+## What exists today
+
+`AppState.uploads` is an in-memory dict; the files are written to `out/app/session/` but the index is lost on restart, so an old `?upload=<id>` link answers 404 and the user must upload again.
+
+## Proposal
+
+On `GET /api/uploads/<id>` (and run/export), fall back to scanning `out/app/session/` for `*_<id[:8]>.*` and re-register it (the id is the content SHA-1 prefix). Optionally cap the session folder size.
+
+## Open questions
+
+- Keep the session folder forever, or prune by age / size?
+
+## Draft acceptance
+
+- A link with `?upload=<id>` still works after restarting `pbrgen serve`, tested in `test_server.py`.

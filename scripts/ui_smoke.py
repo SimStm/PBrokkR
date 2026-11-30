@@ -35,8 +35,10 @@ sys.path.insert(0, ROOT)
 
 from pbrgen import server  # noqa: E402
 
-PHOTO = (r"G:\_Projetos\Unity\Driver2Driving\Driver2Driving\Assets\ArcadeWeatherPhysics\Samples\Demo\Reef\Textures"
-         r"\AWPReef_Rock_Source.png")
+# Sample textures and capture folders come from the Driver2Driving project (a sibling checkout by default).
+D2D = os.environ.get("PBRGEN_D2D_ROOT", os.path.join(os.path.dirname(ROOT), "Driver2Driving", "Driver2Driving"))
+PHOTO = os.path.join(D2D, "Assets", "ArcadeWeatherPhysics", "Samples", "Demo", "Reef", "Textures",
+                     "AWPReef_Rock_Source.png")
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
