@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { OrbitControls } from "./vendor/three/OrbitControls.js";
 import { RoomEnvironment } from "./vendor/three/RoomEnvironment.js";
 
-const NEUTRAL_ALBEDO = new THREE.Color(0.62, 0.62, 0.62);
+// Mid grey (linear 0.5): a white-ish height with no albedo must not clip under the default light.
+const NEUTRAL_ALBEDO = new THREE.Color(0.5, 0.5, 0.5);
 
 export class Viewer {
   constructor(canvas) {
@@ -12,6 +13,7 @@ export class Viewer {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.85;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
@@ -24,7 +26,7 @@ export class Viewer {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
 
-    this.light = new THREE.DirectionalLight(0xffffff, 2.5);
+    this.light = new THREE.DirectionalLight(0xffffff, 1.6);
     this.scene.add(this.light);
     this.azimuth = 135;
     this.elevation = 25;
@@ -118,6 +120,7 @@ export class Viewer {
   setWireframe(value) { this.material.wireframe = value; }
   setEnvironmentIntensity(value) { this.scene.environmentIntensity = value; }
   setLightIntensity(value) { this.light.intensity = value; }
+  setExposure(value) { this.renderer.toneMappingExposure = value; }
 
   setLight(azimuth, elevation) {
     this.azimuth = azimuth;

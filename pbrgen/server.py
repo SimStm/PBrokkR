@@ -58,6 +58,7 @@ class AppState:
         self.exports_dir = os.path.join(out_root, "exports")
         self.uploads = {}  # id -> {"path", "name", "image", "preview_cache", "export_cache"}
         self.lock = threading.Lock()
+        self.run_count = 0  # preview runs served (diagnostics, UI smoke test)
 
     def add_upload(self, data, filename):
         if not data:
@@ -135,6 +136,7 @@ def run_preview(state, body):
     start = time.perf_counter()
     with state.lock:
         maps = pipeline.run_array(preview, image, timings, extras, cache=entry["preview_cache"])
+        state.run_count += 1
     seconds = time.perf_counter() - start
     encode_start = time.perf_counter()
     # The packed map is previewed as RGB: its alpha (smoothness by default) would hide the colours on screen.
@@ -201,8 +203,8 @@ def save_preset(state, name, body, overwrite):
         raise ApiError(HTTPStatus.CONFLICT, f"preset '{name}' exists (save with overwrite)")
     params = _params_from(body)
     data = params.to_dict()
-    if not (body.get("params") or {}).get("output_prefix"):
-        data.pop("output_prefix")  # same rule as the CLI: a preset does not name outputs
+    if data["output_prefix"] == Params.output_prefix:
+        data.pop("output_prefix")  # same rule as the CLI: a preset does not name outputs unless told to
     os.makedirs(state.presets_dir, exist_ok=True)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)

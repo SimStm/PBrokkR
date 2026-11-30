@@ -75,8 +75,10 @@ def test_params_and_presets_endpoints():
         status, saved = get_json(base, "/api/presets/mine", {"params": {"normal_strength": 5}})
         assert status == 200, saved
         assert get_json(base, "/api/presets/mine", {"params": {}})[0] == 409  # no overwrite
-        assert get_json(base, "/api/presets/mine?overwrite=1", {"params": {"normal_strength": 6}})[0] == 200
-        assert get_json(base, "/api/presets/mine")[1]["params"]["normal_strength"] == 6.0
+        assert get_json(base, "/api/presets/mine?overwrite=1",
+                        {"params": {"normal_strength": 6, "output_prefix": "Texture"}})[0] == 200
+        saved = get_json(base, "/api/presets/mine")[1]["params"]
+        assert saved["normal_strength"] == 6.0 and "output_prefix" not in saved  # the UI sends the default prefix
         status, html = request(base, "/")
         assert status == 200 and b"<canvas" in html
         assert request(base, "/../pbrgen/server.py")[0] == 404

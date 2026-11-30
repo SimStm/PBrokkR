@@ -105,6 +105,10 @@ details.group > summary .count { color: var(--muted); font-weight: 400; }
   background: #2c4b77; font-size: 12px;
 }
 
+#export-result .path, #export-result .files { overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px; }
+#export-result .path { color: var(--text); }
+
 .thumbs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .thumb { cursor: zoom-in; }
 .thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border: 1px solid var(--line);

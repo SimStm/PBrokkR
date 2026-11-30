@@ -279,8 +279,10 @@ async function exportFull() {
   $("export-result").textContent = "exporting…";
   try {
     const result = await postJson("/api/export", { upload_id: state.upload.id, params: state.params });
-    const files = Object.values(result.files).map((p) => `<div><code>${p}</code></div>`).join("");
-    $("export-result").innerHTML = `<div>${result.size} px in ${result.total_s} s → ${result.out_dir}</div>${files}`;
+    // One folder line, then file names only: full paths for every file pushed the thumbnails off screen.
+    const names = Object.values(result.files).map((p) => p.split(/[\\/]/).pop());
+    $("export-result").innerHTML = `<div>${result.size} px in ${result.total_s} s →</div>` +
+      `<div class="path">${result.out_dir}</div><div class="files">${names.join(", ")}</div>`;
   } catch (error) {
     $("export-result").textContent = "";
     showError(error.message);
@@ -305,6 +307,7 @@ function bindViewerBar() {
   const el = bindRange("light-elevation", (v) => viewer.setLight(viewer.azimuth, v), (v) => `${v}°`);
   bindRange("light-intensity", (v) => viewer.setLightIntensity(v), (v) => v.toFixed(1));
   bindRange("env-intensity", (v) => viewer.setEnvironmentIntensity(v), (v) => v.toFixed(2));
+  bindRange("exposure", (v) => viewer.setExposure(v), (v) => v.toFixed(2));
   viewer.onLightChange = (azimuth, elevation) => {
     az.value = Math.round(azimuth); az.nextElementSibling.textContent = `${Math.round(azimuth)}°`;
     el.value = Math.round(elevation); el.nextElementSibling.textContent = `${Math.round(elevation)}°`;
