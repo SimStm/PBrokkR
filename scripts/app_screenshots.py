@@ -1,12 +1,14 @@
 """Screenshots of the web app with a headless Edge or Chrome (no extra Python packages).
 
-Starts the server in-process, uploads each case through the API, opens the page with URL options (?upload=,
-?preset=, ?mode=, ?lang=, ?m_<macro>=, ?help=, ?panel=) and lets the browser's --screenshot capture it. Writes
-JPG (quality 85, at most 1600 px wide) to Driver2Driving/Captures/pbrgen/ui_v2/ and a PNG copy to
-out/app/screenshots/.
+Starts the server in-process, uploads each case's image through the API (procedural cases need none), opens the page
+with URL options (?upload=, ?preset=, ?mode=, ?lang=, ?profile=, ?m_<macro>=, ?help=, ?panel=) and lets the
+browser's --screenshot capture it. Writes JPG (quality 85, at most 1600 px wide) to
+Driver2Driving/Captures/pbrgen/ui_v2/, a PNG copy to out/app/screenshots/, and with --docs the README images in
+docs/images/ (each kept under 300 KB).
 
-    .venv/Scripts/python scripts/app_screenshots.py
+    .venv/Scripts/python scripts/app_screenshots.py [--docs]
 """
+import io as std_io
 import json
 import os
 import subprocess
@@ -28,25 +30,37 @@ AWP = os.path.join(D2D, "Assets", "ArcadeWeatherPhysics")
 ROCK = os.path.join(AWP, r"Samples\Demo\Reef\Textures\AWPReef_Rock_Source.png")
 FOAM = os.path.join(AWP, r"Defaults\Textures\AWPFoamMatHeight.png")
 CAPTURES = os.path.join(D2D, r"Captures\pbrgen\ui_v2")
+DOCS = os.path.join(ROOT, "docs", "images")
+DOCS_MAX_BYTES = 290 * 1000  # "under 300 KB" in both KB and KiB
+# name, input (None = procedural), preset, view options, window size, crop box (None = whole), README file name
 CASES = [
     ("simple_rock_photo", ROCK, "photo_rock",
-     "mode=simple&lang=pt&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20"),
+     "mode=simple&lang=pt&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20", (1600, 900), None,
+     "app_simple_rock_photo.jpg"),
     ("advanced_help_popover", ROCK, "photo_rock",
-     "mode=advanced&lang=pt&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere&tiling=2&az=150&el=30"),
-    ("simple_foam_mat", FOAM, "foam_mat", "mode=simple&lang=pt&panel=mesh&mesh=plane&tiling=2&az=120&el=18"),
+     "mode=advanced&lang=pt&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere&tiling=2&az=150&el=30",
+     (1600, 900), None, "app_advanced_help.jpg"),
+    ("simple_foam_mat", FOAM, "foam_mat", "mode=simple&lang=pt&panel=mesh&mesh=plane&tiling=2&az=120&el=18",
+     (1600, 900), None, "app_simple_foam_mat.jpg"),
+    ("procedural_foam_mix", None, "proc_foam_mix", "mode=simple&lang=pt&mesh=plane&tiling=2&az=140&el=22",
+     (1600, 900), None, "app_procedural_card.jpg"),
+    ("export_engine_profile", ROCK, "photo_rock", "mode=simple&lang=pt&profile=unreal&mesh=plane&az=150&el=20",
+     (1600, 2500), (0, 1700, 900, 2500), "app_export_profiles.jpg"),
 ]
-WINDOW = (1600, 900)
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
 
-def rendered(path):
+def rendered(path, crop=None):
     """Headless --screenshot sometimes fires before the first preview arrives: the viewport is then flat."""
     if not os.path.isfile(path):
         return False
-    image = np.asarray(Image.open(path).convert("L"), dtype=np.float32)
-    h, w = image.shape
-    return float(image[h // 4:h * 3 // 4, int(w * 0.35):int(w * 0.6)].std()) > 4.0
+    image = Image.open(path).convert("L")
+    if crop:
+        return True
+    data = np.asarray(image, dtype=np.float32)
+    h, w = data.shape
+    return float(data[h // 4:h * 3 // 4, int(w * 0.35):int(w * 0.6)].std()) > 4.0
 
 
 def upload(base, path):
@@ -57,7 +71,20 @@ def upload(base, path):
         return json.loads(response.read())
 
 
-def main():
+def save_docs(image, name):
+    """JPG under DOCS_MAX_BYTES: quality 85 first, then lower."""
+    for quality in (85, 80, 75, 70, 65, 60):
+        buffer = std_io.BytesIO()
+        image.save(buffer, "JPEG", quality=quality)
+        if buffer.tell() <= DOCS_MAX_BYTES:
+            break
+    with open(os.path.join(DOCS, name), "wb") as fh:
+        fh.write(buffer.getvalue())
+    return os.path.join(DOCS, name), buffer.tell(), quality
+
+
+def main(argv):
+    docs = "--docs" in argv
     browser = next((b for b in BROWSERS if os.path.isfile(b)), None)
     if not browser:
         print("no Edge or Chrome found")
@@ -70,28 +97,34 @@ def main():
     os.makedirs(CAPTURES, exist_ok=True)
     profile = os.path.join(ROOT, ".cache", "browser-profile")
     try:
-        for name, path, preset, view in CASES:
-            info = upload(base, path)
-            url = f"{base}/?upload={info['id']}&preset={preset}&{view}"
+        for name, path, preset, view, window, crop, docs_name in CASES:
+            upload_part = f"upload={upload(base, path)['id']}&" if path else ""
+            url = f"{base}/?{upload_part}preset={preset}&{view}"
             target = os.path.join(png_dir, name + ".png")
             for attempt in range(1, 4):
                 subprocess.run([browser, "--headless=new", "--disable-gpu-sandbox", "--use-angle=swiftshader",
                                 "--enable-unsafe-swiftshader", "--hide-scrollbars", f"--user-data-dir={profile}",
-                                f"--window-size={WINDOW[0]},{WINDOW[1]}", "--virtual-time-budget=20000",
+                                f"--window-size={window[0]},{window[1]}", "--virtual-time-budget=20000",
                                 f"--screenshot={target}", url], check=False, timeout=180,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                if rendered(target):
+                if rendered(target, crop):
                     break
             image = Image.open(target).convert("RGB")
+            if crop:
+                image = image.crop(crop)
             if image.width > 1600:
                 image = image.resize((1600, round(image.height * 1600 / image.width)), Image.LANCZOS)
             jpg = os.path.join(CAPTURES, name + ".jpg")
             image.save(jpg, quality=85)
-            print(name, "->", jpg, "ok" if rendered(target) else "EMPTY VIEWPORT", f"(attempt {attempt})")
+            line = f"{name} -> {jpg} {'ok' if rendered(target, crop) else 'EMPTY VIEWPORT'} (attempt {attempt})"
+            if docs and docs_name:
+                doc_path, size, quality = save_docs(image, docs_name)
+                line += f"; docs {doc_path} {size // 1024} KB q{quality}"
+            print(line)
     finally:
         httpd.shutdown()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

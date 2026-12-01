@@ -327,8 +327,39 @@ def main():
         engine_files = {f"T_{stem}_{s}.png" for s in ("BC", "N", "ORM", "H")} | {f"{stem}_IMPORT_NOTES.md"}
         check("engine profile lists, locks and exports its files",
               locked and engine_files <= set(files) and f"T_{stem}_ORM.png" in listed, f"listed {listed}")
+
+        # 6c. Thumbnails: the "profile files" toggle shows the files the profile writes.
+        page.eval("document.querySelector('#thumb-source [data-source=profile]').click()")
+        page.wait("[...document.querySelectorAll('#thumbs .thumb')].some(t => t.dataset.file && "
+                  "t.dataset.file.endsWith('_ORM.png'))", 60, "profile thumbnails")
+        thumbs = page.eval("[...document.querySelectorAll('#thumbs .thumb')].map(t => t.dataset.file)")
+        page.eval("document.querySelector('#thumb-source [data-source=pipeline]').click()")
+        back = page.eval("[...document.querySelectorAll('#thumbs .thumb')].map(t => t.dataset.map)")
+        check("thumbnails toggle between pipeline maps and profile files",
+              thumbs == [f"T_{stem}_{s}.png" for s in ("BC", "N", "ORM", "H")] and "height" in back, f"{thumbs}")
         page.eval("(() => { const s = document.getElementById('export-profile'); s.value = 'standalone'; "
                   "s.dispatchEvent(new Event('change')); })()")
+
+        # 6d. Procedural card: generates without an upload; a new seed gives another height.
+        runs = page.eval("window.pbrgen.done")
+        page.eval("document.querySelector('#kind-cards [data-kind=procedural]').click()")
+        page.wait(f"window.pbrgen.done > {runs} && window.pbrgen.state.lastResult.full_size === 1024", 120,
+                  "procedural run")
+        first = page.eval("window.pbrgen.state.lastResult.maps.height")
+        panel = page.eval("!document.getElementById('proc-panel').hidden && "
+                          "document.querySelectorAll('#proc-sliders .proc-slider').length")
+        runs = page.eval("window.pbrgen.done")
+        page.eval("(() => { const s = document.getElementById('proc-seed'); s.value = '4321'; "
+                  "s.dispatchEvent(new Event('change')); })()")
+        page.wait(f"window.pbrgen.done > {runs}", 120, "procedural reseed")
+        second = page.eval("window.pbrgen.state.lastResult.maps.height")
+        seed = page.eval("window.pbrgen.state.params.proc_seed")
+        check("procedural card generates, and a new seed changes the height",
+              bool(first) and panel and first != second and seed == 4321,
+              f"sliders {panel}, seed {seed}, height changed {first != second}")
+        runs = page.eval("window.pbrgen.done")
+        page.eval("document.querySelector('#kind-cards [data-kind=photo]').click()")
+        page.wait(f"window.pbrgen.done > {runs}", 120, "back to the photo")
 
         # 13. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)

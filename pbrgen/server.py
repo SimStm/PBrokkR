@@ -15,7 +15,8 @@ API (JSON unless noted)
                                     channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
   POST /api/run                     {upload_id (not for input_kind procedural), params, preview_size} -> {maps: {name: data URL}, timings, seam,
-                                    warnings, files (names the export would write), ...}
+                                    warnings, files (names the export would write), profile_files (with
+                                    "profile_files": true: {file: data URL} of the active profile), ...}
   POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths,
                                     warnings
 """
@@ -176,8 +177,15 @@ def run_preview(state, body):
                for name, array in maps.items()}
     if params.input_kind == "photo" and extras["seamless_source"].ndim == 3 and "albedo" not in encoded:
         encoded["albedo"] = _png_data_url(extras["seamless_source"])  # for the viewport, even if not exported
+    profile_files = None
+    if body.get("profile_files"):
+        # The active profile's files as they will be written (packed, flipped green), at preview size, RGB on screen.
+        profile_files = {row["file"]: _png_data_url(array[..., :3] if array.ndim == 3 and array.shape[-1] == 4
+                                                    else array)
+                         for row, array in profiles.outputs(maps, preview)}
     return {
         "maps": encoded,
+        "profile_files": profile_files,
         "size": int(maps["height"].shape[1]),
         "full_size": int(full_size),
         "timings": {k: round(v, 4) for k, v in timings.items()},

@@ -7,8 +7,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [2.0.0] - 2026-12-01
+
+Round 3 for Driver2Driving: precision, engine profiles, the AWP foam lessons, new maps and procedural heights.
+Breaking for users of the old defaults only where noted: `photo_rock` now uses `periodic` + `tanh`, the Godot
+profile writes its height as EXR, and the seamless macro picks the mode per input kind.
+
 ### Added
 
+- Thumbnails switch between the pipeline's maps and the active profile's files ("Mapas do pipeline / Arquivos do
+  perfil", `profile_files` in `/api/run`); README screenshots of the procedural card and the Export step with an
+  engine profile; `scripts/app_screenshots.py --docs`; UI smoke covers the profile toggle and the procedural card
+  (18 checks); `?profile=` URL option.
+  OKF: [`knowledge/changes/2026-12-01/ship-2-0/`](knowledge/changes/2026-12-01/ship-2-0/README.md)
 - Procedural heights (`input_kind = procedural`, `pbrgen/procedural/`): `bubbles` (the AWP foam bubble recipe),
   `ropes` (oriented ridges after the AWP rope field), `billows` (multi-scale soft billows) and `proc_layers` mixes
   (add / max / multiply); seeded, tileable, resolution independent. CLI without INPUT, `/api/run` and

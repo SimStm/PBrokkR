@@ -198,6 +198,8 @@ export const STRINGS = {
     "viewer.directx": "Normais DirectX: verde invertido só na exibição (o three.js usa OpenGL).",
 
     "results.maps": "Mapas",
+    "results.pipeline": "Mapas do pipeline",
+    "results.profile": "Arquivos do perfil",
     "results.hint": "clique num mapa para ver maior",
     "results.zoom": "Ampliar 2x2",
     "results.stats": "Estatísticas",
@@ -410,6 +412,8 @@ export const STRINGS = {
     "viewer.directx": "DirectX normals: green flipped for display only (three.js is OpenGL).",
 
     "results.maps": "Maps",
+    "results.pipeline": "Pipeline maps",
+    "results.profile": "Profile files",
     "results.hint": "click a map to see it larger",
     "results.zoom": "Zoom 2x2",
     "results.stats": "Stats",

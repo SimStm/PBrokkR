@@ -213,6 +213,8 @@ details.sub > summary { cursor: pointer; color: #c0c5cc; font-size: 12px; paddin
 h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 h3 .small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .map-preview { margin-bottom: 8px; }
+.thumb-source { margin: 0 0 8px; }
+.thumb-source button { font-size: 11px; padding: 3px 8px; }
 .map-preview img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border: 1px solid var(--line);
   background: #000; cursor: zoom-in; }
 .map-preview-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 3px;

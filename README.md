@@ -16,6 +16,10 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 | --- | --- |
 | ![Simple mode, foam_mat preset](docs/images/app_simple_foam_mat.jpg) | ![Advanced mode, sphere preview, help popover of normal strength](docs/images/app_advanced_help.jpg) |
 
+| Procedural card (no input): generator, seed, sliders, layers | Export step with an engine profile and the files it writes |
+| --- | --- |
+| ![Procedural foam mix: the Gerar (procedural) card with the bubble sliders and layers](docs/images/app_procedural_card.jpg) | ![Export step: Unreal Engine 5 profile, locked convention, list of files](docs/images/app_export_profiles.jpg) |
+
 ## Contents
 
 - [Features](#features)
@@ -118,8 +122,9 @@ The viewport toolbar has three collapsible groups:
 - **Light**: direction, sun height, intensity, environment, exposure. Shift + drag on the viewport moves the light.
 - **Display**: which maps the material uses; preview resolution (256 to 2048 px).
 
-The right panel shows the maps: click one to see it larger, "2x2" to see it tiled. The export log and the stats are
-drawers, closed by default.
+The right panel shows the maps: click one to see it larger, "2x2" to see it tiled. "Mapas do pipeline / Arquivos do
+perfil" switches the thumbnails between the pipeline's maps and the files the active export profile will write
+(packed, green flipped, named as on disk). The export log and the stats are drawers, closed by default.
 
 Previews update live. The resize, seamless and height-estimation stages are cached per upload, so a normal or AO
 change only redoes the derived maps. **Export** writes the maps and `<prefix>_params.json` to
@@ -587,6 +592,8 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
 - AO is a height-difference estimate, not ray-traced, and roughness is a simple mix of cavity and curvature: good
   starting points, not measured values.
 - The UI smoke test drives the main controls, not every one of them.
+- Procedural layers share one parameter set per generator: two bubble layers with different radii are not
+  possible yet.
 
 ## For contributors and agents
 

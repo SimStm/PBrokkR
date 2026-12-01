@@ -30,6 +30,10 @@ Mesh (plane, sphere, cube, cylinder), tiling 1x-4x, displacement, normal scale, 
 sun height, intensity, environment, exposure (Shift + drag moves the light); which maps the material uses and
 the preview resolution (256-2048). DirectX normals are flipped for display, with a note.
 
+The maps panel has a "Mapas do pipeline / Arquivos do perfil" switch: the profile view asks `/api/run` for
+`profile_files` (the files `profiles.outputs` would write, at preview size, RGBA shown as RGB) and lists them by
+file name.
+
 Input warnings from `/api/run` (`pbrgen/diagnostics.py`, e.g. an 8-bit height) show as a badge on the viewport
 and a box above the error line in the maps panel, with the text in the UI language (`warn.<code>` in `i18n.js`)
 and an "Apply suggestion" button that sets the suggested parameters as overrides.

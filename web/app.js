@@ -41,6 +41,8 @@ const state = {
   mode: "simple",
   macroFilter: null,  // macro name whose parameters the advanced panel shows
   selectedMap: "height",
+  thumbSource: "pipeline",  // "profile": the thumbnails show the active export profile's files
+  selectedFile: null,
   lastResult: null,
   lastExport: null,
   runSequence: 0,
@@ -554,7 +556,7 @@ async function run() {
   try {
     const result = await postJson("/api/run", {
       upload_id: state.upload && !procedural() ? state.upload.id : null, params: state.params,
-      preview_size: Number($("preview-size").value),
+      preview_size: Number($("preview-size").value), profile_files: state.thumbSource === "profile",
     });
     if (sequence !== state.runSequence) return;  // a newer run is on its way
     showError("");
@@ -574,9 +576,48 @@ async function run() {
   }
 }
 
+function setThumbSource(source) {
+  state.thumbSource = source === "profile" ? "profile" : "pipeline";
+  for (const button of document.querySelectorAll("#thumb-source button")) {
+    button.classList.toggle("active", button.dataset.source === state.thumbSource);
+  }
+  if (state.thumbSource === "profile" && state.lastResult && !state.lastResult.profile_files) scheduleRun();
+  else renderThumbs();
+}
+
+// Profile view: one thumbnail per file the export writes (names as written; RGBA files shown as RGB).
+function renderProfileThumbs(files) {
+  const names = Object.keys(files);
+  if (!names.includes(state.selectedFile)) state.selectedFile = names[0];
+  const container = $("thumbs");
+  container.replaceChildren();
+  for (const name of names) {
+    const item = document.createElement("div");
+    item.className = "thumb";
+    item.dataset.file = name;
+    item.classList.toggle("active", name === state.selectedFile);
+    const image = document.createElement("img");
+    image.alt = name;
+    image.src = files[name];
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = name;
+    item.append(image, label);
+    item.addEventListener("click", () => { state.selectedFile = name; renderThumbs(); });
+    container.append(item);
+  }
+  $("map-preview").hidden = false;
+  $("map-preview-image").src = files[state.selectedFile];
+  $("map-preview-name").textContent = state.selectedFile;
+}
+
 function renderThumbs() {
   const result = state.lastResult;
   if (!result) return;
+  if (state.thumbSource === "profile" && result.profile_files) {
+    renderProfileThumbs(result.profile_files);
+    return;
+  }
   const names = Object.keys(result.maps).sort((a, b) => {
     const ia = THUMB_ORDER.indexOf(a), ib = THUMB_ORDER.indexOf(b);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
@@ -646,9 +687,10 @@ function renderWarnings(warnings) {
 }
 
 function openZoom() {
-  const url = state.lastResult?.maps[state.selectedMap];
+  const files = state.thumbSource === "profile" ? state.lastResult?.profile_files : null;
+  const url = files ? files[state.selectedFile] : state.lastResult?.maps[state.selectedMap];
   if (!url) return;
-  $("zoom-title").textContent = t("zoom.title", { name: t(`map.${state.selectedMap}`) });
+  $("zoom-title").textContent = t("zoom.title", { name: files ? state.selectedFile : t(`map.${state.selectedMap}`) });
   $("zoom-image").style.backgroundImage = `url(${url})`;
   $("zoom").showModal();
 }
@@ -789,6 +831,9 @@ function bindInputs() {
     $("copy-cli").textContent = t("top.copied");
     setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
   });
+  for (const button of document.querySelectorAll("#thumb-source button")) {
+    button.addEventListener("click", () => setThumbSource(button.dataset.source));
+  }
   $("warn-badge").addEventListener("click", () => $("warnings").scrollIntoView({ behavior: "smooth" }));
   $("map-preview-image").addEventListener("click", openZoom);
   $("map-zoom").addEventListener("click", openZoom);

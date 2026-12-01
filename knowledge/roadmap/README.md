@@ -20,6 +20,7 @@ Rule: [`../rules/roadmap.md`](../rules/roadmap.md). The folder an item sits in i
 | 5 | [`color-png-16bit`](./pending/color-png-16bit/README.md) | 16-bit colour PNG output | proposed |
 | 6 | [`ao-roughness-accuracy`](./pending/ao-roughness-accuracy/README.md) | More faithful AO and roughness | proposed |
 | 7 | [`ui-smoke-coverage`](./pending/ui-smoke-coverage/README.md) | UI smoke test covers every control | proposed |
+| 8 | [`procedural-layer-params`](./pending/procedural-layer-params/README.md) | Per-layer parameters for procedural mixes | proposed |
 
 Priorities are a first proposal; the owner reorders them.
 

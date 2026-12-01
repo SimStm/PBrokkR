@@ -20,3 +20,4 @@ short and enforceable; depth goes to `knowledge/product/`.
 | [`normal-convention.md`](./normal-convention.md) | OpenGL normals by default; Unity output defaults |
 | [`local-environment.md`](./local-environment.md) | nothing installed on C:; venv and pip cache inside the repo |
 | [`roadmap.md`](./roadmap.md) | how roadmap items are filed and moved |
+| [`procedural.md`](./procedural.md) | procedural generators stay tileable, seeded and resolution independent |
