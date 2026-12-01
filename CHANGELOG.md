@@ -9,6 +9,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- 16-bit RGB / RGBA / grey + alpha PNG inputs keep their precision (`pbrgen/png16.py`; Pillow truncated them to 8
+  bits). An 8-bit height whose normals or slopes are derived now warns (CLI stderr, API `warnings`, app badge) and
+  suggests the new `height_dequantize_blur`. Every export writes `<prefix>_manifest.json` (channels, bit depth,
+  colour space, normal convention per file); `<prefix>_params.json` gains an `"$output"` note block; the new
+  `normal_suffix_convention` names the normal `_Normal_GL` / `_Normal_DX`. `presets/README.md` explains why
+  `foam_mat` keeps `seam_mode = none`.
+  OKF: [`knowledge/changes/2026-12-01/input-precision-and-manifest/`](knowledge/changes/2026-12-01/input-precision-and-manifest/README.md)
 - Agent docs and knowledge system: `AGENTS.md`, `CLAUDE.md`, `knowledge/` (rules, product, changes, roadmap),
   this changelog, a complete README with screenshots, a wider `.gitignore`. Scripts read the Driver2Driving
   sample path from `PBRGEN_D2D_ROOT` (default: a sibling checkout) instead of a hard-coded drive path.

@@ -13,8 +13,10 @@ API (JSON unless noted)
   POST /api/upload                  body: raw image bytes, header X-Filename; -> {id, name, path, width, height,
                                     channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
-  POST /api/run                     {upload_id, params, preview_size} -> {maps: {name: data URL}, timings, seam, ...}
-  POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths
+  POST /api/run                     {upload_id, params, preview_size} -> {maps: {name: data URL}, timings, seam,
+                                    warnings, ...}
+  POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths,
+                                    warnings
 """
 import base64
 import hashlib
@@ -33,7 +35,7 @@ import numpy as np
 from PIL import Image
 
 from . import filters, io, pipeline
-from .params import Params, describe, save_json
+from .params import Params, describe, strip_meta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(PROJECT_ROOT, "web")
@@ -168,6 +170,7 @@ def run_preview(state, body):
         "total_s": round(seconds, 4),
         "encode_s": round(time.perf_counter() - encode_start, 4),
         "cached_stages": extras["cached_stages"],
+        "warnings": extras["warnings"],
         "seam": {name: _seam(array) for name, array in maps.items()},
         "params": params.to_dict(),
     }
@@ -179,15 +182,12 @@ def run_export(state, body):
     if not _NAME_PATTERN.match(params.output_prefix):
         raise ApiError(HTTPStatus.BAD_REQUEST, "output_prefix may only use letters, digits, '_', '-' and '.'")
     out_dir = os.path.join(state.exports_dir, params.output_prefix)
-    timings = {}
+    timings, warnings = {}, []
     start = time.perf_counter()
     with state.lock:
-        maps = pipeline.run_array(params, entry["image"], timings, cache=entry["export_cache"])
-        written = pipeline.write_outputs(maps, out_dir, params)
-    params_path = os.path.join(out_dir, f"{params.output_prefix}_params.json")
-    save_json(params, params_path)
-    written["params"] = params_path
-    return {"out_dir": os.path.abspath(out_dir), "files": {k: os.path.abspath(v) for k, v in written.items()},
+        maps = pipeline.run_array(params, entry["image"], timings, cache=entry["export_cache"], warnings=warnings)
+        written = pipeline.export(maps, out_dir, params)
+    return {"warnings": warnings, "out_dir": os.path.abspath(out_dir), "files": {k: os.path.abspath(v) for k, v in written.items()},
             "size": int(maps["height"].shape[1]), "total_s": round(time.perf_counter() - start, 3),
             "source_path": entry["path"]}
 
@@ -210,8 +210,7 @@ def get_preset(state, name):
         raise ApiError(HTTPStatus.NOT_FOUND, f"no preset '{name}'")
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
-    data.pop("$comment", None)
-    return {"name": name, "params": data}
+    return {"name": name, "params": strip_meta(data)}
 
 
 def save_preset(state, name, body, overwrite):

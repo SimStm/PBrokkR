@@ -4,6 +4,8 @@ import os
 import numpy as np
 from PIL import Image
 
+from . import png16
+
 # Linear-light luminance weights (Rec. 709).
 _LUMA_WEIGHTS = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 
@@ -12,7 +14,11 @@ def load_image(path):
     """Loads an 8-bit or 16-bit image, grayscale or colour, as float32 in [0, 1].
 
     Returns an (H, W) array for grayscale files and an (H, W, C) array (C = 3 or 4) for colour files.
+    16-bit RGB, RGBA and grey + alpha PNGs keep their 16 bits (pbrgen/png16.py): Pillow would truncate them to 8.
     """
+    if png16.needs_own_decoder(path):
+        data = png16.read_png16(path).astype(np.float32) / 65535.0
+        return data[..., 0] if data.shape[-1] == 2 else data  # grey + alpha: the grey, as for 8-bit "LA"
     image = Image.open(path)
     mode = image.mode
     if mode in ("I;16", "I;16B", "I;16L", "I;16N"):

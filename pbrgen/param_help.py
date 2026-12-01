@@ -113,6 +113,13 @@ HELP = {
     "height_gamma": ("Gama (altura ** gama). Acima de 1 afina os picos e alarga os vales.",
                      "1,5 dá calombos arredondados; 0,7 dá platôs com frestas finas.",
                      "1.5 gives rounded lumps; 0.7 gives plateaus with thin gaps."),
+    "height_dequantize_blur": ("Sigma (px) de um desfoque gaussiano aplicado à altura bruta, antes da cadeia da altura, "
+                               "para esconder os degraus de uma fonte de 8 bits no normal e nas inclinações. "
+                               "0 = desligado.",
+                               "Altura de 8 bits fazendo curvas de nível no normal? Comece com o valor que o aviso "
+                               "sugere (perto de 1); o ideal é uma fonte de 16 bits.",
+                               "An 8-bit height drawing contour lines in the normal? Start from the value the warning "
+                               "suggests (about 1); a 16-bit source is better."),
     "height_bits": ("Profundidade de bits da altura gravada. 8 bits criam degraus em rampas suaves.",
                     "Mantenha 16 para displacement e parallax.",
                     "Keep 16 for displacement and parallax."),
@@ -123,6 +130,10 @@ HELP = {
     "normal_convention": ("opengl: verde para cima (Unity, Blender). directx: verde para baixo (Unreal).",
                           "O Unity usa OpenGL. Errar aqui inverte a luz no relevo.",
                           "Unity uses OpenGL. Getting this wrong flips the light on the relief."),
+    "normal_suffix_convention": ("Nomeia o arquivo do normal pela convenção: <prefixo>_Normal_GL.png ou "
+                                 "<prefixo>_Normal_DX.png (exportação standalone).",
+                                 "Ligue quando a mesma pasta vai para engines diferentes: o nome diz qual verde é.",
+                                 "Turn it on when one folder feeds different engines: the name says which green it is."),
     "normal_method": ("Filtro de gradiente: sobel (mais suave) ou diferenças centrais (mais nítido).",
                       "central para detalhe fino e nítido; sobel esconde ruído.",
                       "central for crisp fine detail; sobel hides noise."),
@@ -200,5 +211,5 @@ AFFECTS_BY_GROUP = {
 AFFECTS = {
     "reference_size": HEIGHT_CHAIN, "resize": HEIGHT_CHAIN + ("albedo",), "output_prefix": ("files",),
     "albedo_enabled": ("albedo",), "height_bits": ("height",), "smoothness_enabled": ("smoothness",),
-    "normal_convention": ("normal",),
+    "normal_convention": ("normal",), "normal_suffix_convention": ("files",),
 }

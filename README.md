@@ -153,8 +153,8 @@ On macOS / Linux use `./pbrgen.sh` and forward slashes.
 Set with `input_kind` (`--kind` on the CLI, the kind cards in the app).
 
 - **`height`**: a height map, bright = high. One channel is used (`input_channel`: `luma`, `average`, `r`, `g`, `b`, `a`).
-  16-bit PNGs are read at full precision, and the height is saved as 16-bit by default (8 bits terrace smooth
-  slopes).
+  16-bit PNGs are read at full precision, grey and colour alike, and the height is saved as 16-bit by default
+  (8 bits terrace smooth slopes; see [8-bit heights](#8-bit-heights)).
 - **`photo`**: a photo or albedo. The height is estimated (`pbrgen/height_from_photo.py`): the lighting is removed as
   a ratio (log luminance minus its large-scale blur), the image is split into difference-of-Gaussian bands, and four
   weights (micro, fine, medium, large) mix them back; dark narrow features can be pushed down as cracks. This is the
@@ -176,6 +176,20 @@ Set with `input_kind` (`--kind` on the CLI, the kind cards in the app).
 
 `seam_target = height` applies the seam pass to the estimated height and leaves the colour as it is.
 `offset_blend` duplicates content near the edges, so leave it off for inputs that already tile.
+
+**16-bit inputs.** Every 16-bit PNG keeps its 16 bits: grey (through Pillow), and RGB, RGBA and grey + alpha
+(through `pbrgen/png16.py`, because Pillow reduces those to 8 bits on open). Interlaced 16-bit colour PNGs are the
+exception: save them without interlacing.
+
+### 8-bit heights
+
+An 8-bit height has at most 256 levels. A gentle slope becomes flat terraces, and the normal, curvature, cavity and
+roughness draw a contour line at every step once lit. When the height source of a `height` run has 256 levels or
+fewer and one of those maps is written, the run warns: `warning: ...` on the CLI's stderr, a `warnings` list in the
+API (`run_array(..., warnings=[])`, `/api/run`, `/api/export`) and a badge with an "Apply suggestion" button in the
+app. The fix, best first: a 16-bit source; or `height_dequantize_blur`, a Gaussian blur of the raw height before the
+height chain, with the suggested value (half a terrace, 1 to 4 source pixels, in pixels at `reference_size`). The
+warning stays quiet once `height_dequantize_blur` or `height_blur` reaches half a pixel.
 
 ## Simple and advanced modes, macros
 
@@ -248,7 +262,7 @@ error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-65 parameters in 12 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+67 parameters in 12 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
@@ -257,8 +271,8 @@ same text, from the same source.
 | Input | `input_kind`, `input_channel`, `input_normal_convention`, `albedo_enabled` |
 | Seam | `seam_mode`, `seam_target`, `seam_blend_width`, `seam_mask_softness` |
 | Photo | `photo_delight_sigma`, `photo_local_contrast_sigma`, `photo_local_contrast`, `photo_octaves`, `photo_base_sigma`, `photo_weight_micro`, `photo_weight_fine`, `photo_weight_medium`, `photo_weight_large`, `photo_crevice_strength`, `photo_crevice_radius` |
-| Height | `height_invert`, `height_highpass`, `height_blur`, `height_normalize`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits` |
-| Normal | `normal_enabled`, `normal_strength`, `normal_convention`, `normal_method` |
+| Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_normalize`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits` |
+| Normal | `normal_enabled`, `normal_strength`, `normal_convention`, `normal_method`, `normal_suffix_convention` |
 | AO | `ao_enabled`, `ao_radii`, `ao_strength`, `ao_power` |
 | Curvature | `curvature_enabled`, `curvature_radii`, `curvature_strength` |
 | Cavity | `cavity_enabled`, `cavity_radius`, `cavity_strength` |
@@ -270,6 +284,8 @@ same text, from the same source.
   scale with the image. That is also why the 512 px preview looks like the full export (finer detail aside).
 - `height_normalize = percentile` (the default) maps the 0.5 % and 99.5 % percentiles to black and white; use `none`
   to keep a ready height byte for byte, or `equalize` for histogram equalisation.
+- `height_dequantize_blur` is a small Gaussian blur of the raw height before the height chain, for 8-bit heights
+  (see [8-bit heights](#8-bit-heights)). `normal_suffix_convention` names the normal `_Normal_GL` / `_Normal_DX`.
 - Pack channel sources: a map name (`ao`, `roughness`, `height`, `curvature`, `cavity`, `mask`, `metallic`...),
   `normal.x` / `.y` / `.z`, a constant such as `0.5`, or `1-<map>`.
 
@@ -293,8 +309,17 @@ A run writes PNGs named `<prefix>_<Suffix>.png` into the output folder:
 | Packed RGBA | `<prefix>_MaskMap.png` (`pack_suffix`) | 8 RGBA | on |
 | Albedo (seamless colour) | `<prefix>_Albedo.png` | 8 RGB | photo input, `albedo_enabled` |
 
-Plus `<prefix>_params.json` (the exact parameters used; a valid preset) and, with `--sheet`, `<prefix>_sheet.png`.
-`output_prefix` empty or `Texture` uses the input file name.
+Plus:
+
+- `<prefix>_manifest.json`: one row per file with the map, channels, bit depth, colour space (`sRGB` for the
+  albedo, `linear` for every data map) and, for the normal, its convention and green direction. File names only, no
+  time stamp: the CLI and the web export write the same bytes.
+- `<prefix>_params.json`: the exact parameters used, a valid preset. Its first key, `"$output"`, notes the normal
+  convention and the manifest's name; every preset reader skips `$` keys.
+- With `--sheet`, `<prefix>_sheet.png`.
+
+`output_prefix` empty or `Texture` uses the input file name. With `normal_suffix_convention` the normal is
+`<prefix>_Normal_GL.png` or `<prefix>_Normal_DX.png`, so a folder shared by several engines says which green it has.
 
 ## Using the maps in Unity
 

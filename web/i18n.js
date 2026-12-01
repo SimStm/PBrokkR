@@ -129,6 +129,9 @@ export const STRINGS = {
     "export.logEmpty": "nada exportado ainda",
     "export.done": "{n} arquivos, {size} px, {s} s",
     "export.folder": "Pasta",
+    "warn.height_8bit": "A altura de origem tem só {levels} níveis de cinza (8 bits): os degraus aparecem como curvas de nível no normal e nas inclinações. Use uma fonte de 16 bits ou um leve desfoque antes da cadeia da altura (height_dequantize_blur = {blur}).",
+    "warn.apply": "Aplicar sugestão",
+    "warn.badge": "⚠ altura de 8 bits",
 
     "viewer.mesh": "Malha e repetição",
     "viewer.light": "Luz",
@@ -296,6 +299,9 @@ export const STRINGS = {
     "export.logEmpty": "nothing exported yet",
     "export.done": "{n} files, {size} px, {s} s",
     "export.folder": "Folder",
+    "warn.height_8bit": "The height source has only {levels} grey levels (8-bit): its steps show as contour lines in the normal and slope maps. Use a 16-bit source, or a small blur before the height chain (height_dequantize_blur = {blur}).",
+    "warn.apply": "Apply suggestion",
+    "warn.badge": "⚠ 8-bit height",
 
     "viewer.mesh": "Mesh & tiling",
     "viewer.light": "Light",

@@ -437,6 +437,7 @@ async function run() {
     showError("");
     state.lastResult = result;
     await viewer.setMaps(result.maps);
+    renderWarnings(result.warnings);
     renderThumbs();
     renderStats();
   } catch (error) {
@@ -497,6 +498,29 @@ function renderStats() {
     `<div>${t("stats.cached", { list: cached })}</div>`;
 }
 
+// Input warnings (pbrgen/diagnostics.py): a badge on the viewport and a box with the text and the suggestion.
+function renderWarnings(warnings) {
+  const list = warnings || [];
+  const box = $("warnings");
+  box.replaceChildren();
+  box.hidden = list.length === 0;
+  $("warn-badge").hidden = list.length === 0;
+  for (const warning of list) {
+    const text = document.createElement("p");
+    const blur = warning.suggest ? warning.suggest.height_dequantize_blur : "";
+    text.textContent = t(`warn.${warning.code}`, { levels: warning.levels, blur });
+    box.append(text);
+    if (warning.suggest) {
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.textContent = t("warn.apply");
+      apply.addEventListener("click", () => { for (const [key, value] of Object.entries(warning.suggest)) setOverride(key, value); });
+      box.append(apply);
+    }
+  }
+  if (list.length) $("warn-badge").textContent = t(`warn.badge`);
+}
+
 function openZoom() {
   const url = state.lastResult?.maps[state.selectedMap];
   if (!url) return;
@@ -533,6 +557,7 @@ function setLang(lang) {
     renderThumbs();
     renderStats();
     renderExportLog();
+    renderWarnings(state.lastResult ? state.lastResult.warnings : []);
   }
   updateUrl({ lang: language() });
 }
@@ -628,6 +653,7 @@ function bindInputs() {
     $("copy-cli").textContent = t("top.copied");
     setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
   });
+  $("warn-badge").addEventListener("click", () => $("warnings").scrollIntoView({ behavior: "smooth" }));
   $("map-preview-image").addEventListener("click", openZoom);
   $("map-zoom").addEventListener("click", openZoom);
   $("zoom-close").addEventListener("click", () => $("zoom").close());

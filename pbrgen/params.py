@@ -64,6 +64,9 @@ class Params:
     height_highpass: float = _p(0.0, "Remove features larger than this Gaussian sigma (px), e.g. a photo's uneven "
                                      "lighting. 0 = off.")
     height_blur: float = _p(0.0, "Gaussian blur sigma (px) to soften the height. 0 = off.")
+    height_dequantize_blur: float = _p(0.0, "Gaussian sigma (px) applied to the raw height before the height chain, "
+                                            "to hide the steps of an 8-bit source in normals and slopes. 0 = off; "
+                                            "about 0.5..2 for an 8-bit height (a run warns with a suggestion).")
     height_normalize: str = _p("percentile", "Range mapping: percentile stretch, histogram equalisation, or none.",
                                ("percentile", "equalize", "none"))
     height_low_percentile: float = _p(0.5, "Percentile mapped to 0 when height_normalize = percentile.")
@@ -81,6 +84,8 @@ class Params:
                                 ("opengl", "directx"))
     normal_method: str = _p("sobel", "Gradient filter: sobel (smoother) or central differences (sharper).",
                             ("sobel", "central"))
+    normal_suffix_convention: bool = _p(False, "Name the normal file after its convention: <prefix>_Normal_GL.png "
+                                               "or <prefix>_Normal_DX.png (standalone export).")
 
     # Ambient occlusion ---------------------------------------------------------------------------------------------
     ao_enabled: bool = _p(True, "Write the AO map.")
@@ -139,6 +144,8 @@ class Params:
             raise ValueError("photo_local_contrast must be in [0, 1]")
         if not 0.0 <= self.mask_coverage <= 1.0:
             raise ValueError("mask_coverage must be in [0, 1]")
+        if self.height_dequantize_blur < 0.0:
+            raise ValueError("height_dequantize_blur must be >= 0")
         if self.roughness_min > self.roughness_max:
             raise ValueError("roughness_min must not exceed roughness_max")
         return self
@@ -218,7 +225,7 @@ RANGES = {
     "photo_weight_micro": (0.0, 2.0, 0.05), "photo_weight_fine": (0.0, 2.0, 0.05),
     "photo_weight_medium": (0.0, 2.0, 0.05), "photo_weight_large": (0.0, 2.0, 0.05),
     "photo_crevice_strength": (0.0, 3.0, 0.05), "photo_crevice_radius": (1.0, 12.0, 1.0),
-    "height_highpass": (0.0, 512.0, 4.0), "height_blur": (0.0, 16.0, 0.25),
+    "height_highpass": (0.0, 512.0, 4.0), "height_blur": (0.0, 16.0, 0.25), "height_dequantize_blur": (0.0, 4.0, 0.05),
     "height_low_percentile": (0.0, 20.0, 0.5), "height_high_percentile": (80.0, 100.0, 0.5),
     "height_levels_low": (0.0, 1.0, 0.01), "height_levels_high": (0.0, 1.0, 0.01),
     "height_contrast": (0.1, 4.0, 0.05), "height_gamma": (0.2, 4.0, 0.05),
@@ -265,11 +272,18 @@ def describe():
 def load_json(path):
     with open(path, "r", encoding="utf-8") as fh:
         data = json.load(fh)
-    data.pop("$comment", None)
-    return Params.from_dict(data)
+    return Params.from_dict(strip_meta(data))
 
 
-def save_json(params, path):
+def strip_meta(data):
+    """Drops the "$..." keys of a preset or <prefix>_params.json ("$comment", "$output"): notes, not parameters."""
+    return {key: value for key, value in data.items() if not str(key).startswith("$")}
+
+
+def save_json(params, path, meta=None):
+    """Writes the parameters (a valid preset). meta, if given, goes first under "$output": notes for a reader
+    (normal convention, manifest file) that load_json and every preset reader skip."""
+    data = ({"$output": meta} if meta else {}) | params.to_dict()
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(params.to_dict(), fh, indent=2)
+        json.dump(data, fh, indent=2)
         fh.write("\n")

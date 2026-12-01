@@ -26,7 +26,7 @@ import typing
 from dataclasses import fields
 
 from . import __version__, macros as macro_lib, pipeline
-from .params import Params, describe, save_json
+from .params import Params, describe, strip_meta
 from .sheet import contact_sheet
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,8 +120,7 @@ def load_preset_dict(name_or_path):
         raise UsageError(f"preset {path} is not valid JSON: {exc}") from None
     if not isinstance(data, dict):
         raise UsageError(f"preset {path} must hold a JSON object")
-    data.pop("$comment", None)
-    return data
+    return strip_meta(data)
 
 
 def build_params(preset=None, overrides=None, default_prefix=None, macros=None):
@@ -161,18 +160,15 @@ def generate_one(input_path, params, out_dir, sheet=False, out=None):
     out = out or sys.stdout  # resolved per call, so redirected stdout is honoured
     if not os.path.isfile(input_path):
         raise UsageError(f"input not found: {input_path}")
-    timings = {}
+    timings, warnings = {}, []
     start = time.perf_counter()
     try:
-        maps = pipeline.run(params, input_path, timings)
+        maps = pipeline.run(params, input_path, timings, warnings)
     except (OSError, ValueError) as exc:
         raise UsageError(f"cannot process {input_path}: {exc}") from None
     derive_seconds = time.perf_counter() - start
     start = time.perf_counter()
-    written = pipeline.write_outputs(maps, out_dir, params)
-    params_path = os.path.join(out_dir, f"{params.output_prefix}_params.json")
-    save_json(params, params_path)
-    written["params"] = params_path
+    written = pipeline.export(maps, out_dir, params)
     if sheet:
         sheet_path = os.path.join(out_dir, f"{params.output_prefix}_sheet.png")
         contact_sheet([(f"{os.path.basename(input_path)} ({params.input_kind})", maps)], sheet_path)
@@ -185,6 +181,8 @@ def generate_one(input_path, params, out_dir, sheet=False, out=None):
     print(f"  time: derive {derive_seconds:.2f} s ({steps}); write {write_seconds:.2f} s", file=out)
     for name in written:
         print(f"  {name:<11} {os.path.normpath(written[name])}", file=out)
+    for warning in warnings:
+        print(f"warning: {os.path.basename(input_path)}: {warning['message']}", file=sys.stderr)
     return written
 
 

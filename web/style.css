@@ -187,6 +187,10 @@ details.sub > summary { cursor: pointer; color: #c0c5cc; font-size: 12px; paddin
 .vb-panel output { width: 38px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .vb-panel .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 #convention-note { background: rgba(29, 32, 36, .93); padding: 3px 8px; border-radius: 5px; }
+.warn-badge { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 10px; cursor: pointer;
+  background: #5a4413; color: var(--warn); border: 1px solid #8a6a20; }
+.warnbox { color: var(--warn); background: rgba(90, 68, 19, .25); }
+.warnbox p { margin: 0 0 6px; }
 .busy { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 10px;
   background: #2c4b77; font-size: 12px; }
 

@@ -156,6 +156,22 @@ def test_export_matches_cli_byte_for_byte():
                 assert a.read() == b.read(), name
 
 
+def test_run_and_export_report_the_8bit_warning():
+    with running_server() as (base, tmp):
+        path = os.path.join(tmp, "flat8.png")
+        io.save_png(path, synthetic.bumps_and_noise(128, seed=5) * 0.3 + 0.35, 8)
+        with open(path, "rb") as fh:
+            info = get_json(base, "/api/upload", fh.read(), headers={"X-Filename": "flat8.png"})[1]
+        status, result = get_json(base, "/api/run", {"upload_id": info["id"], "params": {}, "preview_size": 64})
+        assert status == 200 and [w["code"] for w in result["warnings"]] == ["height_8bit"]
+        status, exported = get_json(base, "/api/export", {"upload_id": info["id"], "params": {}})
+        assert status == 200 and exported["warnings"][0]["suggest"]["height_dequantize_blur"] > 0
+        assert "manifest" in exported["files"]
+        _, info16 = upload_synthetic(base, tmp)
+        assert get_json(base, "/api/run", {"upload_id": info16["id"], "params": {}, "preview_size": 64})[1][
+            "warnings"] == []
+
+
 if __name__ == "__main__":
     failures = 0
     tests = [(name, fn) for name, fn in sorted(globals().items()) if name.startswith("test_") and callable(fn)]

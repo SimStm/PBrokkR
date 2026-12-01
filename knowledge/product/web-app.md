@@ -27,6 +27,10 @@ Mesh (plane, sphere, cube, cylinder), tiling 1x-4x, displacement, normal scale, 
 sun height, intensity, environment, exposure (Shift + drag moves the light); which maps the material uses and
 the preview resolution (256-2048). DirectX normals are flipped for display, with a note.
 
+Input warnings from `/api/run` (`pbrgen/diagnostics.py`, e.g. an 8-bit height) show as a badge on the viewport
+and a box above the error line in the maps panel, with the text in the UI language (`warn.<code>` in `i18n.js`)
+and an "Apply suggestion" button that sets the suggested parameters as overrides.
+
 ## URL state
 
 `?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&m_<macro>=<v>&help=<param>&q=<search>`

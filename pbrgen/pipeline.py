@@ -9,8 +9,8 @@ import time
 
 import numpy as np
 
-from . import derive, filters, height_from_photo, io, seamless
-from .params import Params
+from . import derive, diagnostics, filters, height_from_photo, io, manifest, seamless
+from .params import Params, save_json
 
 # Output file suffix per map name. Order is the write order.
 OUTPUT_NAMES = {
@@ -104,7 +104,7 @@ def _cached(cache, stage, key, compute, cached_stages):
     return value
 
 
-def run_array(params, image, timings=None, extras=None, cache=None):
+def run_array(params, image, timings=None, extras=None, cache=None, warnings=None):
     """Derives every enabled map from an in-memory image ((H, W) height or (H, W, C) colour, float [0, 1]).
 
     extras, if given, receives intermediate images: "source" (after resize), "seamless_source", "raw_height",
@@ -112,6 +112,8 @@ def run_array(params, image, timings=None, extras=None, cache=None):
     cache, if given, is a dict owned by the caller for this one image: the resize, seamless and height-estimation
     stages are kept in it and reused while their parameters do not change (e.g. while only derive parameters move).
     The result is identical with or without a cache.
+    warnings, if given, is a list that receives the input warnings (pbrgen/diagnostics.py); also in
+    extras["warnings"].
     """
     params = params if isinstance(params, Params) else Params.from_dict(params)
     params.validate()
@@ -125,6 +127,11 @@ def run_array(params, image, timings=None, extras=None, cache=None):
         return result
 
     extras = {} if extras is None else extras
+    warnings = [] if warnings is None else warnings
+    warning = diagnostics.height_8bit_warning(params, image, cache)
+    if warning:
+        warnings.append(warning)
+    extras["warnings"] = warnings
     source_key = _stage_key(params, _SOURCE_KEYS)
     image = _cached(cache, "source", source_key, lambda: timed("resize", io.resize, image, params.resize),
                     cached_stages)
@@ -147,6 +154,8 @@ def run_array(params, image, timings=None, extras=None, cache=None):
     extras["cached_stages"] = cached_stages
     if params.input_kind != "height":
         raw = filters.normalize(raw)  # estimates have arbitrary units; the height chain expects 0..1
+    if params.height_dequantize_blur > 0:
+        raw = filters.gaussian_blur(raw, params.height_dequantize_blur * params.pixel_scale(raw.shape[1]))
     maps = {"height": timed("height", make_height, raw, params)}
     height = maps["height"]
     scale = params.pixel_scale(height.shape[1])
@@ -194,22 +203,43 @@ def run_array(params, image, timings=None, extras=None, cache=None):
     return maps
 
 
-def run(params, input_path, timings=None):
+def run(params, input_path, timings=None, warnings=None):
     """Loads input_path and derives every enabled map. Returns {name: float32 array}."""
     timings = {} if timings is None else timings
     start = time.perf_counter()
     image = io.load_image(input_path)
     timings["load"] = time.perf_counter() - start
-    return run_array(params, image, timings)
+    return run_array(params, image, timings, warnings=warnings)
+
+
+def output_suffix(name, params):
+    if name == "packed":
+        return params.pack_suffix
+    if name == "normal" and params.normal_suffix_convention:
+        return "Normal_GL" if params.normal_convention == "opengl" else "Normal_DX"
+    return OUTPUT_NAMES.get(name, name.capitalize())
 
 
 def write_outputs(maps, out_dir, params):
-    """Writes each map as <out_dir>/<prefix>_<Name>.png. Returns {name: path}."""
+    """Writes each map as <out_dir>/<prefix>_<Name>.png, then <prefix>_manifest.json (what each file holds).
+    Returns {name: path}, with "manifest" last."""
     os.makedirs(out_dir, exist_ok=True)
-    written = {}
+    written, rows = {}, []
     for name, array in maps.items():
-        suffix = params.pack_suffix if name == "packed" else OUTPUT_NAMES.get(name, name.capitalize())
-        path = os.path.join(out_dir, f"{params.output_prefix}_{suffix}.png")
-        io.save_png(path, array, params.height_bits if name == "height" else 8)
-        written[name] = path
+        file_name = f"{params.output_prefix}_{output_suffix(name, params)}.png"
+        bits = params.height_bits if name == "height" else 8
+        io.save_png(os.path.join(out_dir, file_name), array, bits)
+        written[name] = os.path.join(out_dir, file_name)
+        rows.append(manifest.entry(name, file_name, array, bits, params))
+    path = os.path.join(out_dir, manifest.manifest_name(params))
+    written["manifest"] = manifest.write(path, manifest.build(params, rows, maps["height"].shape))
+    return written
+
+
+def export(maps, out_dir, params):
+    """write_outputs plus <prefix>_params.json (itself a preset, with "$output" notes). The CLI and the web export
+    both end here, so they write the same files."""
+    written = write_outputs(maps, out_dir, params)
+    written["params"] = os.path.join(out_dir, f"{params.output_prefix}_params.json")
+    save_json(params, written["params"], manifest.params_meta(params))
     return written
