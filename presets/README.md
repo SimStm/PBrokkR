@@ -14,6 +14,13 @@ defaults, unknown keys are an error, and keys starting with `$` (`"$comment"`, t
 | `foam_mat_seam` | `foam_mat` plus `seam_mode=periodic_blend`, for foam heights that do not tile yet |
 | `from_normal` | integrate an OpenGL normal map into height |
 | `synthetic_smooth` | broad smooth heights that need a strong normal (strength 40, AO radii 8 / 24 / 64) |
+| `proc_bubbles` | procedural foam bubbles (no input; seed 11, radii 6..36 px, coverage 0.8, overlap 0.3) |
+| `proc_ropes` | procedural current ropes (20 deg, jitter 15, sharpness 0.6) |
+| `proc_billows` | procedural soft billows (scale 256 px, 5 octaves, softness 0.5) |
+| `proc_foam_mix` | `billows:add:1, ropes:multiply:0.35, bubbles:max:0.6` (smaller bubbles, coverage 0.5) |
+
+The `proc_*` presets keep `foam_mat`'s derived-map settings, `resize 1024` and `height_normalize none` (the
+generators already span 0..1).
 
 ## Why `foam_mat` has `seam_mode = none`
 

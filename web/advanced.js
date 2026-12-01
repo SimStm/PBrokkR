@@ -2,12 +2,14 @@
 // (what it does, which maps it affects, typical range, tip, default) built from /api/params.
 import { language, t } from "./i18n.js";
 
-const PREFIX = /^(input|seam|photo|height|normal|ao|curvature|cavity|roughness|mask|pack)_/;
-// Groups open by default for each input kind; Photo is hidden unless the input is a photo.
+const PREFIX = /^(input|seam|photo|height|normal|ao|curvature|cavity|roughness|mask|pack|proc|tone|slope|export)_/;
+// Groups open by default for each input kind; Photo is hidden unless the input is a photo, Procedural unless it is
+// procedural (which has no input and no seam pass).
 const OPEN_BY_KIND = {
   photo: ["Input", "Photo", "Height", "Normal"],
   height: ["Input", "Seam", "Height", "Normal"],
   normal: ["Input", "Height", "Normal"],
+  procedural: ["Procedural", "Height", "Normal"],
 };
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -237,6 +239,14 @@ export class AdvancedPanel {
   relevant(key) {
     const info = this.schema[key];
     if (info.group === "Photo") return this.kind === "photo";
+    if (info.group === "Procedural") return this.kind === "procedural";
+    if (info.group === "Seam" || (key.startsWith("input_") && key !== "input_kind")) {
+      return this.kind !== "procedural" && this.relevantInput(key);
+    }
+    return true;
+  }
+
+  relevantInput(key) {
     if (key === "input_normal_convention") return this.kind === "normal";
     if (key === "input_channel") return this.kind !== "normal";
     return true;

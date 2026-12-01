@@ -10,6 +10,13 @@ const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
 const THUMB_ORDER = ["albedo", "height", "normal", "ao", "curvature", "cavity", "roughness", "smoothness", "mask",
                      "tone", "slope", "slope_height", "packed"];
+// Procedural card: the sliders shown for each generator (labels proc.<key> in i18n, help from /api/params).
+const PROC_SLIDERS = {
+  bubbles: ["proc_bubble_min_radius", "proc_bubble_max_radius", "proc_bubble_coverage", "proc_bubble_overlap"],
+  ropes: ["proc_rope_direction", "proc_rope_jitter", "proc_rope_wavelength", "proc_rope_length", "proc_rope_sharpness"],
+  billows: ["proc_billow_scale", "proc_billow_octaves", "proc_billow_persistence", "proc_billow_lacunarity",
+            "proc_billow_softness"],
+};
 // Export step: which *_enabled parameter writes which map.
 const EXPORT_MAPS = [["normal_enabled", "normal"], ["ao_enabled", "ao"], ["roughness_enabled", "roughness"],
                      ["pack_enabled", "packed"], ["curvature_enabled", "curvature"], ["cavity_enabled", "cavity"],
@@ -82,6 +89,7 @@ function recompute() {
   advanced.refresh(state.params, state.macroMoved);
   refreshMacros(withoutMacros);
   refreshInputStep();
+  refreshProcedural();
   refreshPhysical();
   refreshExportStep();
   viewer.setFlipGreen(state.params.normal_convention === "directx");
@@ -177,6 +185,64 @@ async function refreshPresets(select) {
   const { presets } = await api("/api/presets");
   $("preset-list").replaceChildren(...presets.map((name) => new Option(name, name)));
   if (select && presets.includes(select)) $("preset-list").value = select;
+}
+
+// A run is possible with an upload, or without one for a procedural height.
+const canRun = () => Boolean(state.upload) || state.params.input_kind === "procedural";
+const procedural = () => state.params.input_kind === "procedural";
+
+function currentStem() {
+  if (procedural()) return state.params.proc_layers.trim() ? "proc_mix" : `proc_${state.params.proc_generator}`;
+  return state.upload ? state.upload.stem : "Texture";
+}
+
+let procBuiltFor = null;
+
+function buildProcSliders() {
+  const generator = state.params.proc_generator;
+  procBuiltFor = `${generator}|${language()}`;
+  const box = $("proc-sliders");
+  box.replaceChildren();
+  for (const key of PROC_SLIDERS[generator] || []) {
+    const info = state.schema[key];
+    if (!info) continue;
+    const row = document.createElement("div");
+    row.className = "proc-slider";
+    row.dataset.key = key;
+    row.title = language() === "pt" ? info.help_pt : info.help_en;
+    const head = document.createElement("div");
+    head.className = "head";
+    const label = document.createElement("span");
+    label.textContent = t(`proc.${key}`);
+    const value = document.createElement("output");
+    head.append(label, value);
+    const input = document.createElement("input");
+    input.type = "range";
+    const [min, max, step] = info.range || [0, 1, 0.01];
+    Object.assign(input, { min, max, step });
+    input.addEventListener("input", () => setOverride(key, Number(input.value)));
+    input.addEventListener("dblclick", () => resetKey(key));
+    row.append(head, input);
+    box.append(row);
+  }
+}
+
+function refreshProcedural() {
+  const on = procedural();
+  $("proc-panel").hidden = !on;
+  $("drop").hidden = on;
+  for (const id of ["export", "export-go", "copy-cli"]) $(id).disabled = !canRun();
+  if (!on) return;
+  const p = state.params;
+  if (procBuiltFor !== `${p.proc_generator}|${language()}`) buildProcSliders();
+  $("proc-generator").value = p.proc_generator;
+  if (document.activeElement !== $("proc-seed")) $("proc-seed").value = String(p.proc_seed);
+  if (document.activeElement !== $("proc-layers")) $("proc-layers").value = p.proc_layers;
+  for (const row of $("proc-sliders").children) {
+    const key = row.dataset.key;
+    row.querySelector("input").value = p[key];
+    row.querySelector("output").textContent = Number(p[key]).toFixed(Number.isInteger(p[key]) ? 0 : 2);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -401,7 +467,7 @@ function refreshExportStep() {
   $("export-bits").value = String(p.height_bits);
   $("export-height-format").value = p.height_format;
   $("export-height-format").disabled = engine;
-  const stem = state.upload ? state.upload.stem : "Texture";
+  const stem = currentStem();
   if (document.activeElement !== $("export-prefix")) {
     $("export-prefix").value = p.output_prefix === "Texture" ? stem : p.output_prefix;
   }
@@ -434,11 +500,13 @@ function renderExportLog() {
 }
 
 async function exportFull() {
-  if (!state.upload) return;
+  if (!canRun()) return;
   for (const id of ["export", "export-go"]) $(id).disabled = true;
   $("export-summary").textContent = `· ${t("export.running")}`;
   try {
-    state.lastExport = await postJson("/api/export", { upload_id: state.upload.id, params: state.params });
+    state.lastExport = await postJson("/api/export", {
+      upload_id: state.upload && !procedural() ? state.upload.id : null, params: state.params,
+    });
     showError("");
   } catch (error) {
     showError(error.message);
@@ -452,10 +520,11 @@ function cliQuote(text) { return /[\s"]/.test(text) ? `"${text.replaceAll('"', '
 
 // -p PRESET, then --set for every override that matters, then --macro: rebuilds state.params exactly.
 function cliCommand() {
-  const parts = ["pbrgen", "generate", cliQuote(state.upload ? state.upload.path : "INPUT")];
+  const parts = ["pbrgen", "generate"];
+  if (!procedural()) parts.push(cliQuote(state.upload ? state.upload.path : "INPUT"));
   if (state.presetName && state.presetName !== "default") parts.push("-p", state.presetName);
   for (const [key, value] of Object.entries(state.overrides)) {
-    if (key === "output_prefix" && state.upload && (value === state.upload.stem || value === "Texture")) continue;
+    if (key === "output_prefix" && (value === currentStem() || value === "Texture")) continue;
     const without = { ...state.overrides };
     delete without[key];
     if (sameValue(effectiveParams(state.base, without, state.macros)[key], value)) continue;
@@ -479,12 +548,13 @@ function scheduleRun() {
 }
 
 async function run() {
-  if (!state.upload) return;
+  if (!canRun()) return;
   const sequence = ++state.runSequence;
   $("busy").hidden = false;
   try {
     const result = await postJson("/api/run", {
-      upload_id: state.upload.id, params: state.params, preview_size: Number($("preview-size").value),
+      upload_id: state.upload && !procedural() ? state.upload.id : null, params: state.params,
+      preview_size: Number($("preview-size").value),
     });
     if (sequence !== state.runSequence) return;  // a newer run is on its way
     showError("");
@@ -607,6 +677,7 @@ function setLang(lang) {
     buildMacros();
     buildExportMaps();
     buildProfiles();
+    procBuiltFor = null;
     recompute();
     renderFileInfo();
     renderPlannedFiles();
@@ -685,6 +756,10 @@ function bindInputs() {
   $("reset-all").addEventListener("click", resetAll);
 
   $("export-profile").addEventListener("change", (e) => setOverride("export_profile", e.target.value));
+  $("proc-generator").addEventListener("change", (e) => setOverride("proc_generator", e.target.value));
+  $("proc-seed").addEventListener("change", (e) => setOverride("proc_seed", Math.max(0, Math.round(Number(e.target.value) || 0))));
+  $("proc-roll").addEventListener("click", () => setOverride("proc_seed", Math.floor(Math.random() * 10000)));
+  $("proc-layers").addEventListener("change", (e) => setOverride("proc_layers", e.target.value.trim()));
   $("export-convention").addEventListener("change", (e) => setOverride("normal_convention", e.target.value));
   $("export-size").addEventListener("change", (e) => setOverride("resize", Number(e.target.value)));
   $("export-bits").addEventListener("change", (e) => setOverride("height_bits", Number(e.target.value)));

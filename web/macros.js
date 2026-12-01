@@ -19,7 +19,7 @@ export const MACROS = [
     params: ["roughness_min", "roughness_max"], affects: ["roughness", "smoothness", "packed"] },
   { name: "crevices", type: "float", min: 0, max: 2, step: 0.05, neutral: 0, kinds: ["photo"],
     params: ["photo_crevice_strength", "cavity_strength"], affects: ["height", "normal", "cavity"] },
-  { name: "seamless", type: "bool", neutral: null, params: ["seam_mode"], affects: ["height", "albedo"] },
+  { name: "seamless", type: "bool", neutral: null, kinds: ["photo", "height", "normal"], params: ["seam_mode"], affects: ["height", "albedo"] },
   { name: "invert", type: "bool", neutral: false, params: ["height_invert"], affects: ["height", "normal", "ao"] },
 ];
 

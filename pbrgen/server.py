@@ -14,7 +14,7 @@ API (JSON unless noted)
   POST /api/upload                  body: raw image bytes, header X-Filename; -> {id, name, path, width, height,
                                     channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
-  POST /api/run                     {upload_id, params, preview_size} -> {maps: {name: data URL}, timings, seam,
+  POST /api/run                     {upload_id (not for input_kind procedural), params, preview_size} -> {maps: {name: data URL}, timings, seam,
                                     warnings, files (names the export would write), ...}
   POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths,
                                     warnings
@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 from PIL import Image
 
-from . import filters, io, pipeline, profiles
+from . import filters, io, pipeline, procedural, profiles
 from .params import Params, describe, strip_meta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +64,9 @@ class AppState:
         self.uploads = {}  # id -> {"path", "name", "image", "preview_cache", "export_cache"}
         self.lock = threading.Lock()
         self.run_count = 0  # preview runs served (diagnostics, UI smoke test)
+        # Procedural runs have no upload: one shared entry holds their stage caches.
+        self.procedural = {"path": None, "name": None, "stem": "proc", "image": None, "preview_cache": {},
+                           "export_cache": {}}
 
     def add_upload(self, data, filename):
         if not data:
@@ -145,12 +148,21 @@ def _seam(array):
     return round(filters.seam_ratio(channel), 3) if channel.std() > 1e-6 else None
 
 
-def run_preview(state, body):
+def _entry_and_params(state, body):
+    """The upload entry and the parameters of a run. A procedural run needs no upload (upload_id may be missing)."""
+    data = dict(body.get("params") or {})
+    if data.get("input_kind") == "procedural":
+        probe = _params_from({"params": data})
+        return state.procedural, _params_from(body, procedural.stem(probe))
     entry = state.upload(body.get("upload_id"))
-    params = _params_from(body, entry["stem"])
+    return entry, _params_from(body, entry["stem"])
+
+
+def run_preview(state, body):
+    entry, params = _entry_and_params(state, body)
     preview_size = int(body.get("preview_size") or 512)
     image = entry["image"]
-    full_size = params.resize or min(image.shape[:2])
+    full_size = params.resize or (min(image.shape[:2]) if image is not None else procedural.DEFAULT_SIZE)
     preview = Params.from_dict(dict(params.to_dict(), resize=min(preview_size, full_size)))
     timings, extras = {}, {}
     start = time.perf_counter()
@@ -180,8 +192,7 @@ def run_preview(state, body):
 
 
 def run_export(state, body):
-    entry = state.upload(body.get("upload_id"))
-    params = _params_from(body, entry["stem"])
+    entry, params = _entry_and_params(state, body)
     if not _NAME_PATTERN.match(params.output_prefix):
         raise ApiError(HTTPStatus.BAD_REQUEST, "output_prefix may only use letters, digits, '_', '-' and '.'")
     out_dir = os.path.join(state.exports_dir, params.output_prefix)

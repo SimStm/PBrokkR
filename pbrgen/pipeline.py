@@ -7,9 +7,11 @@
 import os
 import time
 
+from dataclasses import fields
+
 import numpy as np
 
-from . import derive, diagnostics, exr, filters, height_from_photo, io, manifest, profiles, seamless
+from . import derive, diagnostics, exr, filters, height_from_photo, io, manifest, procedural, profiles, seamless
 from .params import Params, save_json
 
 # Output file suffix per map name. Order is the write order.
@@ -49,6 +51,8 @@ def estimate_height_from_photo(image, params):
     normal map. Not normalised (make_height does that)."""
     if params.input_kind == "height":
         return io.to_gray(image, params.input_channel)
+    if params.input_kind == "procedural":
+        return image
     scale = params.pixel_scale(image.shape[1])
     if params.input_kind == "photo":
         return height_from_photo.height_from_photo(
@@ -88,6 +92,7 @@ def make_height(gray, params):
 
 # Parameters each cached stage depends on (besides the ones of the stages before it).
 _SOURCE_KEYS = ("resize",)
+_PROCEDURAL_KEYS = tuple(f.name for f in fields(Params) if f.name.startswith("proc_")) + ("reference_size",)
 _FLATTEN_KEYS = ("photo_flatten_mode", "input_kind", "input_channel")
 _SEAMLESS_KEYS = ("seam_mode", "seam_target", "seam_blend_width", "seam_mask_softness", "seam_detail_sigma",
                   "seam_detail_width", "reference_size", "input_kind")
@@ -144,8 +149,14 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
         warnings.append(warning)
     extras["warnings"] = warnings
     source_key = _stage_key(params, _SOURCE_KEYS)
-    image = _cached(cache, "source", source_key, lambda: timed("resize", io.resize, image, params.resize),
-                    cached_stages)
+    if params.input_kind == "procedural":
+        # No input: the generated height (already tileable, at resize or 1024 px) is the source; no seam pass.
+        source_key = source_key + _stage_key(params, _PROCEDURAL_KEYS)
+        image = _cached(cache, "procedural", source_key,
+                        lambda: timed("procedural", procedural.generate, params), cached_stages)
+    else:
+        image = _cached(cache, "source", source_key, lambda: timed("resize", io.resize, image, params.resize),
+                        cached_stages)
     extras["source"] = image
     flatten_key = source_key + _stage_key(params, _FLATTEN_KEYS)
     if params.input_kind == "photo" and params.photo_flatten_mode != "blur":
@@ -153,14 +164,14 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
             "flatten", height_from_photo.flatten_fit, image, params.photo_flatten_mode, params.input_channel),
             cached_stages)
     seamless_key = flatten_key + _stage_key(params, _SEAMLESS_KEYS)
-    if params.seam_target == "source":
+    if params.seam_target == "source" and params.input_kind != "procedural":
         image = _cached(cache, "seamless", seamless_key,
                         lambda: timed("seamless", make_input_seamless, image, params), cached_stages)
     extras["seamless_source"] = image
 
     def estimate():
         raw_height = timed("estimate_height", estimate_height_from_photo, image, params)
-        if params.seam_target == "height":
+        if params.seam_target == "height" and params.input_kind != "procedural":
             raw_height = timed("seamless", seamless.make_seamless, raw_height, params.seam_mode,
                                params.seam_blend_width, params.seam_mask_softness,
                                params.seam_detail_sigma * params.pixel_scale(raw_height.shape[1]),
@@ -257,10 +268,11 @@ def slope_fields(height, params):
 
 
 def run(params, input_path, timings=None, warnings=None):
-    """Loads input_path and derives every enabled map. Returns {name: float32 array}."""
+    """Loads input_path and derives every enabled map. Returns {name: float32 array}. input_path may be None for
+    input_kind = procedural."""
     timings = {} if timings is None else timings
     start = time.perf_counter()
-    image = io.load_image(input_path)
+    image = io.load_image(input_path) if input_path else None
     timings["load"] = time.perf_counter() - start
     return run_array(params, image, timings, warnings=warnings)
 

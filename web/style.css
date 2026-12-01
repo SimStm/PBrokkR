@@ -101,6 +101,14 @@ input[type=search] { flex: 1; min-width: 0; }
 .swatch { width: 28px; height: 28px; border-radius: 4px; border: 1px solid var(--line); }
 .swatch.photo { background: linear-gradient(135deg, #8a6b4e, #b39b7a 40%, #5b4a3a 70%, #9c8768); }
 .swatch.height { background: radial-gradient(circle at 35% 35%, #fff 0, #888 35%, #111 80%); }
+.swatch.procedural { background: radial-gradient(circle at 30% 30%, #fff 0 18%, transparent 20%),
+  radial-gradient(circle at 70% 60%, #ddd 0 24%, transparent 26%), radial-gradient(circle at 35% 75%, #bbb 0 14%,
+  transparent 16%), linear-gradient(135deg, #333, #666); }
+.proc-panel { margin: 6px 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.proc-panel input[type=number] { width: 90px; }
+.proc-slider { margin: 4px 0; }
+.proc-slider .head { display: flex; justify-content: space-between; font-size: 12px; color: #c0c5cc; }
+.proc-slider input[type=range] { width: 100%; }
 .swatch.normal { background: radial-gradient(circle at 50% 50%, #8080ff 0, #9a7cf0 40%, #6a9ce8 75%, #b08cff); }
 
 /* Simple mode: macros */

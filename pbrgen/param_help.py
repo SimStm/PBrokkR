@@ -30,6 +30,56 @@ HELP = {
     "albedo_enabled": ("Também grava a entrada colorida (já repetível) como <prefixo>_Albedo.png.",
                        "Útil com foto + Tornar repetível: o albedo sai com a mesma emenda dos outros mapas.",
                        "Useful with a photo + seamless: the albedo gets the same seam fix as the other maps."),
+    "proc_generator": ("Gerador da altura procedural (pbrgen/procedural/): bolhas ou células empacotadas, cordas / "
+                       "cristas orientadas, ou ondulações suaves em várias escalas.",
+                       "Espuma: bubbles; correnteza: ropes; nuvem ou espuma grossa: billows.",
+                       "Foam: bubbles; current: ropes; cloud or thick foam: billows."),
+    "proc_seed": ("Semente: a mesma semente dá a mesma altura em qualquer tamanho.",
+                  "Não gostou do arranjo? Sorteie outra semente.", "Don't like the layout? Roll another seed."),
+    "proc_layers": ("Mistura de geradores no lugar do proc_generator: itens 'gerador:modo:peso' separados por "
+                    "vírgula, modo add / max / multiply, ex.: 'billows:add:1, bubbles:max:0.7'. A camada i usa a "
+                    "semente proc_seed + i. Vazio = só o proc_generator.",
+                    "max põe bolhas por cima das ondulações; multiply recorta uma camada com a outra.",
+                    "max puts bubbles on top of the billows; multiply cuts one layer with the other."),
+    "proc_bubble_min_radius": ("Raio da menor bolha (px).", "Bolhas pequenas enchem os vãos entre as grandes.",
+                               "Small bubbles fill the gaps between the large ones."),
+    "proc_bubble_max_radius": ("Raio da maior bolha (px). Os raios entre os dois seguem a densidade cúbica inversa "
+                               "da espuma (muitas pequenas, poucas grandes), colocadas das maiores para as menores.",
+                               "A razão máx./mín. dá a variedade: 6 a 36 parece espuma.",
+                               "The max/min ratio gives the variety: 6 to 36 looks like foam."),
+    "proc_bubble_coverage": ("Fração da área coberta pelas bolhas (0 a 1); o lançamento para aí ou quando nenhuma "
+                             "candidata cabe mais.",
+                             "Menos de 0,6 deixa água aparecendo entre as bolhas.",
+                             "Below 0.6 leaves water showing between the bubbles."),
+    "proc_bubble_overlap": ("Quanto duas bolhas podem se apertar, como fração do raio da menor (0 = só encostam).",
+                            "0,3 é a espuma do AWP: as frestas viram vincos estreitos.",
+                            "0.3 is the AWP foam: the gaps become narrow creases."),
+    "proc_bubble_profile": ("Perfil de uma bolha: hemisphere (calota esférica), dome (parábola mais suave) ou flat "
+                            "(platô: células, pedras).",
+                            "flat com overlap baixo dá calçamento de pedras.", "flat with low overlap gives cobbles."),
+    "proc_rope_direction": ("Direção em que as cordas correm, graus anti-horários a partir de +x (v para cima).",
+                            "Alinhe com a correnteza do rio.", "Line it up with the river current."),
+    "proc_rope_jitter": ("Quanto a direção varia pelo tile, em graus (0 = reto).",
+                         "De 10 a 25 deixa o fluxo natural.", "10 to 25 makes the flow look natural."),
+    "proc_rope_wavelength": ("Distância entre cordas vizinhas (px).", "É o espaçamento visível entre as cristas.",
+                             "It is the visible spacing between the crests."),
+    "proc_rope_length": ("Quanto uma corda corre antes de se partir (px).",
+                         "Comprida = listras; curta = pedaços alongados.", "Long = stripes; short = elongated pieces."),
+    "proc_rope_sharpness": ("0 = ondas suaves, 1 = cristas afiadas com vales redondos.",
+                            "Dunas e espuma esticada: de 0,4 a 0,7.", "Dunes and stretched foam: 0.4 to 0.7."),
+    "proc_billow_scale": ("Tamanho das maiores ondulações (px).", "Perto de 1/4 do tile dá massas grandes.",
+                          "About a quarter of the tile gives large masses."),
+    "proc_billow_octaves": ("Número de escalas, cada uma lacunarity vezes mais fina.",
+                            "Mais oitavas = mais detalhe miúdo.", "More octaves = more fine detail."),
+    "proc_billow_persistence": ("Amplitude de cada escala mais fina em relação à anterior.",
+                                "0,5 é o clássico; suba para mais textura.",
+                                "0.5 is the classic; raise it for more texture."),
+    "proc_billow_lacunarity": ("Passo de frequência entre escalas (valores não inteiros também repetem).",
+                               "2 é o clássico; 1,8 a 2,2 evita repetição visível entre escalas.",
+                               "2 is the classic; 1.8 to 2.2 avoids visible repetition between scales."),
+    "proc_billow_softness": ("Moldagem tanh da soma: maior = massas de algodão, menor = vincado.",
+                             "Espuma grossa: de 0,4 a 1; acima disso os topos viram platôs.",
+                             "Thick foam: 0.4 to 1; above that the tops turn into plateaus."),
     "seam_mode": ("Como uma entrada que não repete passa a repetir. none supõe que ela já repete. periodic "
                   "(Moisan) para fotos: não duplica nada, e a estimativa da altura suaviza a quebra da inclinação. "
                   "periodic_blend para heightmaps: Moisan mais uma mistura estreita só do detalhe fino. offset_blend "
@@ -285,7 +335,8 @@ AFFECTS_BY_GROUP = {
     "Input": HEIGHT_CHAIN, "Seam": HEIGHT_CHAIN + ("albedo",), "Photo": HEIGHT_CHAIN, "Height": HEIGHT_CHAIN,
     "Normal": ("normal",), "AO": ("ao", "packed"), "Curvature": ("curvature", "roughness", "smoothness", "packed"),
     "Cavity": ("cavity", "roughness", "smoothness", "packed"), "Roughness": ("roughness", "smoothness", "packed"),
-    "Mask": ("mask",), "Pack": ("packed",), "Physical": ("normal", "slope"), "Tone": ("tone", "packed"),
+    "Mask": ("mask",), "Pack": ("packed",), "Procedural": HEIGHT_CHAIN, "Physical": ("normal", "slope"),
+    "Tone": ("tone", "packed"),
     "Slope": ("slope",),
 }
 AFFECTS = {

@@ -1,7 +1,7 @@
 """Command line interface.
 
-    pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
-                    [--kind height|photo|normal] [--size N] [--profile PROFILE] [--sheet]
+    pbrgen generate [INPUT] [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
+                    [--kind height|photo|normal|procedural] [--size N] [--profile PROFILE] [--sheet]
     pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
     pbrgen params [--json] [--lang en|pt]
     pbrgen macros
@@ -9,6 +9,7 @@
     pbrgen serve [--port 8765] [--open]
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
+INPUT may be left out for a procedural run: `pbrgen generate --kind procedural -p proc_bubbles --size 1024`.
 --macro applies a simple-mode macro (see pbrgen/macros.py and `pbrgen macros`), the same as the web UI's simple
 mode: preset, then --set, then the macros, then --set again, so an explicit --set wins over a macro.
 Every run writes <prefix>_params.json next to its outputs: the exact parameters used, itself a preset, so
@@ -25,7 +26,7 @@ import time
 import typing
 from dataclasses import fields
 
-from . import __version__, macros as macro_lib, pipeline
+from . import __version__, macros as macro_lib, pipeline, procedural
 from .params import Params, describe, strip_meta
 from .profiles import PROFILE_KEYS
 from .sheet import contact_sheet
@@ -161,7 +162,8 @@ def _common_overrides(args):
 
 def generate_one(input_path, params, out_dir, sheet=False, out=None):
     out = out or sys.stdout  # resolved per call, so redirected stdout is honoured
-    if not os.path.isfile(input_path):
+    label = input_path or f"procedural:{procedural_stem(params)}"
+    if input_path and not os.path.isfile(input_path):
         raise UsageError(f"input not found: {input_path}")
     timings, warnings = {}, []
     start = time.perf_counter()
@@ -174,24 +176,40 @@ def generate_one(input_path, params, out_dir, sheet=False, out=None):
     written = pipeline.export(maps, out_dir, params)
     if sheet:
         sheet_path = os.path.join(out_dir, f"{params.output_prefix}_sheet.png")
-        contact_sheet([(f"{os.path.basename(input_path)} ({params.input_kind})", maps)], sheet_path)
+        contact_sheet([(f"{os.path.basename(label)} ({params.input_kind})", maps)], sheet_path)
         written["sheet"] = sheet_path
     write_seconds = time.perf_counter() - start
 
     height = maps["height"]
-    print(f"{os.path.normpath(input_path)} -> {os.path.normpath(out_dir)}  [{params.input_kind}, {height.shape[1]}x{height.shape[0]}]", file=out)
+    print(f"{os.path.normpath(label) if input_path else label} -> {os.path.normpath(out_dir)}  "
+          f"[{params.input_kind}, {height.shape[1]}x{height.shape[0]}]", file=out)
     steps = ", ".join(f"{k} {v:.3f}" for k, v in timings.items() if v >= 0.0005)
     print(f"  time: derive {derive_seconds:.2f} s ({steps}); write {write_seconds:.2f} s", file=out)
     for name in written:
         print(f"  {name:<11} {os.path.normpath(written[name])}", file=out)
     for warning in warnings:
-        print(f"warning: {os.path.basename(input_path)}: {warning['message']}", file=sys.stderr)
+        print(f"warning: {os.path.basename(label)}: {warning['message']}", file=sys.stderr)
     return written
 
 
+def procedural_stem(params):
+    return procedural.stem(params)
+
+
 def cmd_generate(args):
-    stem = os.path.splitext(os.path.basename(args.input))[0]
-    params = build_params(args.preset, _common_overrides(args), default_prefix=stem, macros=parse_macros(args.macro))
+    if args.input:
+        stem = os.path.splitext(os.path.basename(args.input))[0]
+        params = build_params(args.preset, _common_overrides(args), default_prefix=stem,
+                              macros=parse_macros(args.macro))
+    else:
+        # No INPUT: only a procedural run (input_kind from --kind or the preset) can go on.
+        params = build_params(args.preset, _common_overrides(args), macros=parse_macros(args.macro))
+        if params.input_kind != "procedural":
+            raise UsageError("INPUT is required unless the input kind is procedural (--kind procedural or a "
+                             "proc_* preset)")
+        stem = procedural_stem(params)
+        if params.output_prefix == Params.output_prefix:
+            params = Params.from_dict(dict(params.to_dict(), output_prefix=stem))
     out_dir = args.out or os.path.join("out", stem)
     generate_one(args.input, params, out_dir, args.sheet)
     return 0
@@ -290,7 +308,8 @@ def _add_run_options(parser):
                         help="override a parameter; repeatable; lists as comma-separated numbers")
     parser.add_argument("--macro", action="append", metavar="NAME=VALUE",
                         help="apply a simple-mode macro (see `pbrgen macros`); repeatable")
-    parser.add_argument("--kind", choices=("height", "photo", "normal"), help="shortcut for --set input_kind=...")
+    parser.add_argument("--kind", choices=("height", "photo", "normal", "procedural"),
+                        help="shortcut for --set input_kind=...")
     parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
     parser.add_argument("--profile", choices=PROFILE_KEYS,
                         help="export profile (engine file set), shortcut for --set export_profile=...")
@@ -303,7 +322,7 @@ def build_parser():
     commands = parser.add_subparsers(dest="command", required=True)
 
     generate = commands.add_parser("generate", help="derive the maps of one image")
-    generate.add_argument("input")
+    generate.add_argument("input", nargs="?", help="input image (omit for --kind procedural)")
     generate.add_argument("-p", "--preset", help="preset JSON path or name in presets/")
     _add_run_options(generate)
     generate.set_defaults(handler=cmd_generate)

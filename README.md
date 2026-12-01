@@ -40,8 +40,8 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 
 ## Features
 
-- **Three input kinds**: height map (8- or 16-bit), photo / albedo (height estimated from the image), normal map
-  (height integrated with Frankot-Chellappa). The web app guesses the kind; one click changes it.
+- **Four input kinds**: height map (8- or 16-bit), photo / albedo (height estimated from the image), normal map
+  (height integrated with Frankot-Chellappa), or none: procedural bubbles, ropes, billows and their mixes. The web app guesses the kind; one click changes it.
 - **Seamless pass** for non-tiling inputs: variance-preserving offset blend, histogram-preserving blend, periodic +
   smooth decomposition, mirror; applied to the source or to the estimated height.
 - **Derived maps**: normal (OpenGL or DirectX), AO, curvature, cavity, roughness, smoothness, threshold mask, packed
@@ -49,7 +49,7 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Resolution independent**: pixel sizes and normal strength are defined at 1024 px and scale with the image, so a
   preset looks the same at 512 and at 4096.
 - **Local web app** (no internet needed): step-by-step input / adjust / export, Portuguese (default) and English,
-  simple mode with eight plain controls, advanced mode with all 84 parameters and bilingual help, live three.js
+  simple mode with eight plain controls, advanced mode with all 102 parameters and bilingual help, live three.js
   preview on a plane, sphere, cube or cylinder with tiling, displacement and movable light, URL that keeps the state,
   "Copy CLI" for the equivalent command.
 - **Engine export profiles**: Unity 6 URP and HDRP Lit, Unreal Engine 5 and Godot 4 file sets with the engine's
@@ -170,6 +170,26 @@ Set with `input_kind` (`--kind` on the CLI, the kind cards in the app).
 - **`normal`**: a tangent-space normal map (image models draw these well). The height is integrated with
   Frankot-Chellappa in the Fourier domain, so it tiles by construction. Set `input_normal_convention` to how the
   map was made.
+- **`procedural`**: no input; the height is generated (see [Procedural heights](#procedural-heights)).
+
+### Procedural heights
+
+`input_kind = procedural` (the "Gerar (procedural)" card in the app, `--kind procedural` or a `proc_*` preset on the
+CLI, where INPUT may be left out: `pbrgen generate --kind procedural -p proc_bubbles --size 1024 -o out\foam`)
+generates the height with `pbrgen/procedural/` (numpy only), then runs the usual pipeline, so normal, AO, tone,
+slope and the engine profiles work unchanged. Every generator tiles by construction and is deterministic for
+`proc_seed`; sizes are px at `reference_size` and the noise is drawn on a fixed 1024 grid, so the 512 px preview
+shows the same pattern as a 2048 px export. `--size` / `resize` sets the resolution (1024 when 0).
+
+| Generator | What | Parameters |
+| --- | --- | --- |
+| `bubbles` | packed bubbles or cells (the AWP `make_foam_bubbles.py` recipe): dart throwing on the torus, largest first, foam's inverse-cubic size density, pressed together, wobbling outlines | `proc_bubble_min_radius`, `_max_radius`, `_coverage`, `_overlap`, `_profile` (hemisphere, dome, flat) |
+| `ropes` | oriented ropes / ridges (after `make_foam_rope_field.py`): band-limited anisotropic noise turned to a direction, optionally wandering | `proc_rope_direction`, `_jitter`, `_wavelength`, `_length`, `_sharpness` |
+| `billows` | multi-scale soft billows: octaves of band-limited \|noise\| with persistence and lacunarity, tanh-shaped | `proc_billow_scale`, `_octaves`, `_persistence`, `_lacunarity`, `_softness` |
+
+`proc_layers` mixes them: `"billows:add:1, ropes:multiply:0.35, bubbles:max:0.6"` (generator:mode:weight; modes
+add, max, multiply; layer i uses seed `proc_seed + i`; all layers share the `proc_*` parameters). Empty runs
+`proc_generator` alone. Presets: `proc_bubbles`, `proc_ropes`, `proc_billows`, `proc_foam_mix`.
 
 **Making an input tile** (`seam_mode`, `pbrgen/seamless.py`), before anything else:
 
@@ -281,19 +301,22 @@ pbrgen serve [--port 8765] [--open]
 | `foam_mat_seam` | `foam_mat` plus `seam_mode=periodic_blend`, for foam heights that do not tile yet |
 | `from_normal` | integrate an OpenGL normal map into height |
 | `synthetic_smooth` | broad smooth heights that need a strong normal (strength 40, AO radii 8 / 24 / 64) |
+| `proc_bubbles`, `proc_ropes`, `proc_billows` | procedural foam bubbles, current ropes (20 deg, wandering), soft billows (no input) |
+| `proc_foam_mix` | billows + ropes (multiply) + bubbles (max): a procedural foam mat |
 
 A preset is a flat JSON object with any subset of the parameters; missing keys take the defaults, unknown keys are an
 error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-84 parameters in 16 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+102 parameters in 17 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
 | --- | --- |
 | General | `reference_size`, `resize`, `output_prefix` |
 | Input | `input_kind`, `input_channel`, `input_normal_convention`, `albedo_enabled` |
+| Procedural | `proc_generator`, `proc_seed`, `proc_layers`, `proc_bubble_*` (5), `proc_rope_*` (5), `proc_billow_*` (5) |
 | Seam | `seam_mode`, `seam_target`, `seam_blend_width`, `seam_mask_softness`, `seam_detail_sigma`, `seam_detail_width` |
 | Photo | `photo_flatten_mode`, `photo_delight_sigma`, `photo_local_contrast_sigma`, `photo_local_contrast`, `photo_octaves`, `photo_base_sigma`, `photo_weight_micro`, `photo_weight_fine`, `photo_weight_medium`, `photo_weight_large`, `photo_crevice_strength`, `photo_crevice_radius` |
 | Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_bandpass_low_sigma`, `height_normalize`, `height_soft_k`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits`, `height_format` |
@@ -489,6 +512,7 @@ pbrgen/
   manifest.py          <prefix>_manifest.json, "$output" notes of <prefix>_params.json
   png16.py             16-bit colour PNG reader / 16-bit PNG writer
   exr.py               one-channel OpenEXR writer / reader
+  procedural/          procedural heights: bubbles, ropes, billows, layers
   diagnostics.py       input warnings (8-bit heights)
   params.py            parameter schema (one flat dataclass), groups, ranges, validation, describe()
   param_help.py        Portuguese help, tips in both languages, affected maps

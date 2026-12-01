@@ -52,6 +52,29 @@
           <span class="card-text"><b data-i18n="kind.normal"></b><span data-i18n="kind.normal.desc"></span></span>
           <span class="guess" data-i18n="input.guessed"></span>
         </button>
+        <button type="button" class="card" data-kind="procedural" role="radio">
+          <span class="swatch procedural"></span>
+          <span class="card-text"><b data-i18n="kind.procedural"></b><span data-i18n="kind.procedural.desc"></span></span>
+          <span class="guess"></span>
+        </button>
+      </div>
+      <div id="proc-panel" class="proc-panel" hidden>
+        <label class="row"><span class="label" data-i18n="proc.generator"></span>
+          <select id="proc-generator">
+            <option value="bubbles" data-i18n="proc.gen.bubbles"></option>
+            <option value="ropes" data-i18n="proc.gen.ropes"></option>
+            <option value="billows" data-i18n="proc.gen.billows"></option>
+          </select>
+        </label>
+        <label class="row"><span class="label" data-i18n="proc.seed"></span>
+          <input id="proc-seed" type="number" min="0" step="1">
+          <button id="proc-roll" type="button" data-i18n="proc.roll"></button>
+        </label>
+        <div id="proc-sliders"></div>
+        <label class="row"><span class="label" data-i18n="proc.layers"></span>
+          <input id="proc-layers" type="text" spellcheck="false" placeholder="billows:add:1, bubbles:max:0.6">
+        </label>
+        <div class="muted small" data-i18n="proc.layersHint"></div>
       </div>
       <label class="row" data-i18n-title="preset.hint">
         <span class="label" data-i18n="preset.label"></span>

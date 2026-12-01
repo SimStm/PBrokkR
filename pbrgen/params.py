@@ -28,12 +28,43 @@ class Params:
     output_prefix: str = _p("Texture", "File name prefix: <prefix>_Height.png, <prefix>_Normal.png, ...")
 
     # Input ---------------------------------------------------------------------------------------------------------
-    input_kind: str = _p("height", "What the input is: a height map, a photo / albedo (height is estimated), or a "
-                                   "tangent-space normal map (height is integrated).", ("height", "photo", "normal"))
+    input_kind: str = _p("height", "What the input is: a height map, a photo / albedo (height is estimated), a "
+                                   "tangent-space normal map (height is integrated), or procedural (no input: the "
+                                   "height is generated, see the proc_* parameters).",
+                         ("height", "photo", "normal", "procedural"))
     input_channel: str = _p("luma", "How a colour input becomes one channel (height and photo inputs).",
                             ("luma", "average", "r", "g", "b", "a"))
     input_normal_convention: str = _p("opengl", "Green convention of a normal-map input.", ("opengl", "directx"))
     albedo_enabled: bool = _p(False, "Also write the (seamless) colour input as <prefix>_Albedo.png.")
+
+    # Procedural (input_kind = procedural) -------------------------------------------------------------------------
+    proc_generator: str = _p("bubbles", "Generator of the procedural height (pbrgen/procedural/): packed bubbles or "
+                                        "cells, oriented ropes / ridges, or multi-scale soft billows.",
+                             ("bubbles", "ropes", "billows"))
+    proc_seed: int = _p(1, "Seed: the same seed gives the same height at every size.")
+    proc_layers: str = _p("", "Mix of generators instead of proc_generator: 'generator:mode:weight' items separated by "
+                              "commas, mode add / max / multiply, e.g. 'billows:add:1, bubbles:max:0.7'. Layer i uses "
+                              "seed proc_seed + i. Empty = proc_generator alone.")
+    proc_bubble_min_radius: float = _p(6.0, "Smallest bubble radius (px).")
+    proc_bubble_max_radius: float = _p(36.0, "Largest bubble radius (px). Radii in between follow foam's "
+                                             "inverse-cubic density (many small, few large), placed largest first.")
+    proc_bubble_coverage: float = _p(0.8, "Share of the area the bubbles cover (0..1); dart throwing stops there or "
+                                          "when no candidate fits.")
+    proc_bubble_overlap: float = _p(0.3, "How far two bubbles may press into each other, as a share of the smaller "
+                                         "radius (0 = just touching).")
+    proc_bubble_profile: str = _p("hemisphere", "Cross-section of a bubble: hemisphere (spherical cap), dome (softer "
+                                                "parabola) or flat (a plateau: cells, stones).",
+                                  ("hemisphere", "dome", "flat"))
+    proc_rope_direction: float = _p(0.0, "Direction the ropes run in, degrees counter-clockwise from +x (v up).")
+    proc_rope_jitter: float = _p(0.0, "How far the direction wanders across the tile, degrees (0 = straight).")
+    proc_rope_wavelength: float = _p(48.0, "Distance between neighbouring ropes (px).")
+    proc_rope_length: float = _p(192.0, "How far a rope runs before it breaks up (px).")
+    proc_rope_sharpness: float = _p(0.5, "0 = soft waves, 1 = sharp ridged crests with round troughs.")
+    proc_billow_scale: float = _p(256.0, "Size of the largest billows (px).")
+    proc_billow_octaves: int = _p(5, "Number of billow scales, each lacunarity times finer.")
+    proc_billow_persistence: float = _p(0.5, "Amplitude of each finer scale relative to the previous one.")
+    proc_billow_lacunarity: float = _p(2.0, "Frequency step between scales (non-integer values tile too).")
+    proc_billow_softness: float = _p(0.5, "tanh shaping of the sum: higher = cottony masses, lower = creased.")
 
     # Seamless ------------------------------------------------------------------------------------------------------
     seam_mode: str = _p("none", "How a non-tiling input is made to tile (see pbrgen/seamless.py). none assumes it "
@@ -195,6 +226,17 @@ class Params:
             raise ValueError("photo_local_contrast must be in [0, 1]")
         if not 0.0 <= self.mask_coverage <= 1.0:
             raise ValueError("mask_coverage must be in [0, 1]")
+        if not 0.0 <= self.proc_bubble_coverage <= 1.0:
+            raise ValueError("proc_bubble_coverage must be in [0, 1]")
+        if self.proc_bubble_min_radius <= 0 or self.proc_bubble_max_radius <= 0:
+            raise ValueError("proc_bubble_min_radius and proc_bubble_max_radius must be > 0")
+        if self.proc_rope_wavelength <= 0 or self.proc_rope_length <= 0 or self.proc_billow_scale <= 0:
+            raise ValueError("proc_rope_wavelength, proc_rope_length and proc_billow_scale must be > 0")
+        if not 1 <= self.proc_billow_octaves <= 12:
+            raise ValueError("proc_billow_octaves must be in [1, 12]")
+        if self.input_kind == "procedural":
+            from .procedural import parse_layers  # validates the syntax of proc_layers
+            parse_layers(self.proc_layers)
         if not 0.0 <= self.seam_detail_width <= 0.5:
             raise ValueError("seam_detail_width must be in [0, 0.5]")
         if self.tile_size_m < 0.0 or self.height_range_m < 0.0 or self.slope_scale < 0.0:
@@ -278,6 +320,7 @@ def _coerce(key, value):
 GROUPS = (
     ("General", ("reference_size", "resize", "output_prefix")),
     ("Input", ("input_", "albedo_")),
+    ("Procedural", ("proc_",)),
     ("Seam", ("seam_",)),
     ("Photo", ("photo_",)),
     ("Physical", ("tile_size_m", "height_range_m")),
@@ -298,6 +341,14 @@ GROUPS = (
 RANGES = {
     "reference_size": (0, 4096, 256), "resize": (0, 4096, 256),
     "seam_blend_width": (0.0, 0.5, 0.01), "seam_mask_softness": (0.0, 1.0, 0.05),
+    "proc_seed": (0, 9999, 1), "proc_bubble_min_radius": (1.0, 64.0, 0.5),
+    "proc_bubble_max_radius": (2.0, 128.0, 1.0), "proc_bubble_coverage": (0.1, 1.0, 0.05),
+    "proc_bubble_overlap": (0.0, 0.9, 0.05), "proc_rope_direction": (-180.0, 180.0, 1.0),
+    "proc_rope_jitter": (0.0, 90.0, 1.0), "proc_rope_wavelength": (4.0, 256.0, 1.0),
+    "proc_rope_length": (8.0, 1024.0, 4.0), "proc_rope_sharpness": (0.0, 1.0, 0.05),
+    "proc_billow_scale": (16.0, 1024.0, 8.0), "proc_billow_octaves": (1, 8, 1),
+    "proc_billow_persistence": (0.1, 0.9, 0.05), "proc_billow_lacunarity": (1.5, 3.0, 0.05),
+    "proc_billow_softness": (0.0, 4.0, 0.05),
     "seam_detail_sigma": (0.5, 32.0, 0.5), "seam_detail_width": (0.0, 0.25, 0.01),
     "height_bandpass_low_sigma": (0.0, 128.0, 1.0), "height_soft_k": (0.5, 5.0, 0.05),
     "photo_delight_sigma": (0.0, 512.0, 4.0), "photo_local_contrast_sigma": (2.0, 256.0, 2.0),

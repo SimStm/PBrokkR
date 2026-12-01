@@ -42,6 +42,7 @@ pbrgen/              core library + front ends
   io.py              load/save; arrays are float32 in [0, 1]; 8- or 16-bit PNG
   png16.py           16-bit RGB(A) / grey + alpha PNG decoder and 16-bit PNG writer (Pillow truncates these)
   exr.py             one-channel OpenEXR writer / reader (heights for Godot and displacement), numpy + zlib
+  procedural/        input_kind procedural: bubbles, ropes, billows, layers; seeded, tileable, resolution-free
   diagnostics.py     input warnings (8-bit height whose slopes are derived)
   manifest.py        <prefix>_manifest.json and the "$output" notes of <prefix>_params.json
   profiles.py        engine export profiles (standalone, unity_urp, unity_hdrp, unreal, godot): files, packing,

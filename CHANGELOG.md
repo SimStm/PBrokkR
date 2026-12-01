@@ -9,6 +9,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Procedural heights (`input_kind = procedural`, `pbrgen/procedural/`): `bubbles` (the AWP foam bubble recipe),
+  `ropes` (oriented ridges after the AWP rope field), `billows` (multi-scale soft billows) and `proc_layers` mixes
+  (add / max / multiply); seeded, tileable, resolution independent. CLI without INPUT, `/api/run` and
+  `/api/export` without an upload, a "Gerar (procedural)" card with generator, seed ("Sortear") and sliders in the
+  app. Presets `proc_bubbles`, `proc_ropes`, `proc_billows`, `proc_foam_mix`.
+  OKF: [`knowledge/changes/2026-12-01/procedural-heights/`](knowledge/changes/2026-12-01/procedural-heights/README.md)
+
 - New maps and physical scale: `tone` (band-limited albedo brightness variation, the AWP foam detail G),
   `slope` (baked signed dH/dx, dH/dv, 16-bit, scale in the manifest) and `slope_pack_height` (16-bit RGBA),
   `tile_size_m` / `height_range_m` (physical normal strength and slopes, shown in Simple mode), `pack_channels = rg`
