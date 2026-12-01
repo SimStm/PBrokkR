@@ -51,6 +51,28 @@ def decompose(image, sigmas):
     return bands, previous.astype(np.float32)
 
 
+def flatten_fit(image, mode="plane", channel="luma", eps=1e-3, step=4):
+    """Divides out a plane ("plane") or quadratic ("poly2") fitted to the log luminance: a light gradient across a
+    photo. Applied to every channel as one ratio, before the seam pass (a fitted ramp is not periodic, so it must
+    go before the tile is made seamless). The mean brightness is kept. Other modes return the image unchanged."""
+    if mode not in ("plane", "poly2"):
+        return image
+    # Fitted on the encoded values the ratio is applied to (luma would be linear light: 2.2 times too strong).
+    gray = io.to_gray(image, "average" if channel == "luma" else channel)
+    log_l = np.log(np.clip(gray, 0.0, None) + eps).astype(np.float64)
+    h, w = log_l.shape
+    y, x = np.mgrid[0:h, 0:w]
+    x = (x + 0.5) / w * 2.0 - 1.0
+    y = (y + 0.5) / h * 2.0 - 1.0
+    terms = [np.ones_like(x), x, y] + ([x * x, x * y, y * y] if mode == "poly2" else [])
+    basis = np.stack([t[::step, ::step].ravel() for t in terms], axis=1)
+    coefficients, *_ = np.linalg.lstsq(basis, log_l[::step, ::step].ravel(), rcond=None)
+    fit = sum(c * t for c, t in zip(coefficients, terms))
+    ratio = np.exp(-(fit - fit.mean())).astype(np.float32)
+    out = image * (ratio[..., None] if image.ndim == 3 else ratio)
+    return np.clip(out, 0.0, 1.0).astype(np.float32)
+
+
 def delight(luminance, sigma, eps=1e-3):
     """Removes lighting larger than sigma as a ratio (in log space). sigma <= 0 is a no-op (returns log)."""
     log_l = np.log(np.clip(luminance, 0.0, None) + eps).astype(np.float32)

@@ -73,6 +73,33 @@ def high_pass(image, sigma, keep_mean=True):
     return out.astype(np.float32)
 
 
+def low_cut(image, sigma, order=4):
+    """Sharp periodic removal of shapes larger than sigma (px), mean kept. Butterworth response of the given order
+    around the frequency 1 / (2 pi sigma): wavelengths a few times sigma and longer go, smaller ones stay at full
+    strength (a Gaussian high-pass also weakens the middle). sigma <= 0 is a no-op."""
+    if sigma <= 0:
+        return image
+    h, w = image.shape[:2]
+    fy = np.fft.fftfreq(h)[:, None]
+    fx = np.fft.rfftfreq(w)[None, :]
+    ratio = np.sqrt(fx * fx + fy * fy) * (2.0 * np.pi * sigma)
+    power = ratio ** (2 * order)
+    transfer = (power / (1.0 + power)).astype(np.float32)
+    out = _ifft2_real(_fft2(image) * _broadcast(transfer, image), image.shape)
+    return (out + image.mean(axis=(0, 1))).astype(np.float32)
+
+
+def soft_normalize(image, k=1.8):
+    """tanh soft clip of the z-score, then a min..max stretch to [0, 1] (the AWP foam recipe, tanh(0.55 z) for
+    k = 1.8). Monotonic, so the order of heights is kept; unlike a percentile clip it leaves no flat plates."""
+    std = float(image.std())
+    if std < 1e-12:
+        return np.full(image.shape, 0.5, dtype=np.float32)
+    squashed = np.tanh((image - image.mean()) / (std * k))
+    lo, hi = float(squashed.min()), float(squashed.max())
+    return ((squashed - lo) / max(hi - lo, 1e-12)).astype(np.float32)
+
+
 def invert(image):
     return (1.0 - image).astype(np.float32)
 

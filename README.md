@@ -48,7 +48,7 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Resolution independent**: pixel sizes and normal strength are defined at 1024 px and scale with the image, so a
   preset looks the same at 512 and at 4096.
 - **Local web app** (no internet needed): step-by-step input / adjust / export, Portuguese (default) and English,
-  simple mode with eight plain controls, advanced mode with all 68 parameters and bilingual help, live three.js
+  simple mode with eight plain controls, advanced mode with all 73 parameters and bilingual help, live three.js
   preview on a plane, sphere, cube or cylinder with tiling, displacement and movable light, URL that keeps the state,
   "Copy CLI" for the equivalent command.
 - **Engine export profiles**: Unity 6 URP and HDRP Lit, Unreal Engine 5 and Godot 4 file sets with the engine's
@@ -174,14 +174,29 @@ Set with `input_kind` (`--kind` on the CLI, the kind cards in the app).
 
 | Mode | What it does | Use when |
 | --- | --- | --- |
-| `offset_blend` | blends with a half-tile-offset copy, variance-preserving so the band keeps its contrast | the usual choice for non-tiling inputs |
+| `periodic` | removes only the smooth component of the edge mismatch (Moisan); nothing is copied | **photos** (`photo_rock`, `photo_foam_topdown`): the height estimate smooths the slope kink |
+| `periodic_blend` | `periodic`, then only the detail finer than `seam_detail_sigma` is blended in a narrow band (`seam_detail_width`) | **raw heights** that do not tile (the "Make tileable" macro on a height) |
+| `offset_blend` | blends with a half-tile-offset copy, variance-preserving so the band keeps its contrast | hides any seam, but duplicates whole shapes in a wide band (ghost clumps) |
 | `histogram_preserving` | the same blend, mapped back to exactly the source's values | the colour distribution must not change |
-| `periodic` | removes only the smooth component of the edge mismatch (Moisan) | colour with a lighting gradient; slopes may keep a kink |
 | `mirror` | 2x2 mirrored tile resized back | reference only (shows symmetry) |
 | `none` | unchanged | the input already tiles |
 
 `seam_target = height` applies the seam pass to the estimated height and leaves the colour as it is.
-`offset_blend` duplicates content near the edges, so leave it off for inputs that already tile.
+Leave every seam pass off for inputs that already tile.
+
+How the modes were chosen (round 3, `tests/test_photo_height.py`, `scripts/validate_round3_photo.py`): the seam
+ratio of the derived normal (about 1 when the seam is invisible) and the correlation of the height with itself
+rolled by half a tile (a spike means duplicated content). On the rock photo, `offset_blend` gave 1.06 and +0.78,
+`periodic` 0.95 and +0.17 (the photo's own +0.19 without a seam pass); on the foam photo `periodic` gave 1.07 and
+-0.09. On a raw height `periodic` leaves a kink (about 1.25) that `periodic_blend` takes to about 1.1 with little
+duplication. The "Make tileable" macro now picks `periodic` for photos, `periodic_blend` for heights and
+`offset_blend` for normal maps.
+
+**Photo lighting and range** (the foam lessons): `photo_flatten_mode = plane` or `poly2` divides out a fitted
+light gradient before the seam pass, on top of the log-space de-lighting (`photo_delight_sigma`);
+`height_bandpass_low_sigma` is a sharp spectral cut of low-frequency swirls (wavelengths above `2 pi sigma`);
+`height_normalize = tanh` squashes the z-score with `tanh(z / height_soft_k)` and stretches min..max, so the order of
+heights is kept and no flat plates appear (a percentile clip flattens 1 % of the area into plates).
 
 **16-bit inputs.** Every 16-bit PNG keeps its 16 bits: grey (through Pillow), and RGB, RGBA and grey + alpha
 (through `pbrgen/png16.py`, because Pillow reduces those to 8 bits on open). Interlaced 16-bit colour PNGs are the
@@ -259,9 +274,10 @@ pbrgen serve [--port 8765] [--open]
 | Preset | For |
 | --- | --- |
 | `default` | a height map with the default settings |
-| `photo_rock` | a photo or albedo of rock and ground: photo input, `offset_blend`, albedo export, crevices, normal strength 8 |
-| `foam_mat` | soft lumpy heights (made for the foam mat texture of Arcade Weather Physics): no seam pass (the input already tiles), normal strength 6, wider AO and curvature radii |
-| `foam_mat_seam` | `foam_mat` plus `seam_mode=offset_blend`, for foam sources that do not tile yet |
+| `photo_rock` | a photo or albedo of rock and ground: photo input, `periodic`, `tanh` range, albedo export, crevices, normal strength 8 |
+| `photo_foam_topdown` | a top-down photo of churned foam: the AWP foam mat recipe (`make_foam_mat_height.py`): `periodic`, de-light 140 px, band weights 0 / 0.3 / 0.85 / 1.3 from 2.5 px, `tanh` range; correlation 0.993 with the AWP bake of the same photo |
+| `foam_mat` | soft lumpy heights (made for the foam mat texture of Arcade Weather Physics): no seam pass (the input already tiles), `tanh` range, normal strength 6, wider AO and curvature radii |
+| `foam_mat_seam` | `foam_mat` plus `seam_mode=periodic_blend`, for foam heights that do not tile yet |
 | `from_normal` | integrate an OpenGL normal map into height |
 | `synthetic_smooth` | broad smooth heights that need a strong normal (strength 40, AO radii 8 / 24 / 64) |
 
@@ -270,16 +286,16 @@ error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-68 parameters in 13 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+73 parameters in 13 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
 | --- | --- |
 | General | `reference_size`, `resize`, `output_prefix` |
 | Input | `input_kind`, `input_channel`, `input_normal_convention`, `albedo_enabled` |
-| Seam | `seam_mode`, `seam_target`, `seam_blend_width`, `seam_mask_softness` |
-| Photo | `photo_delight_sigma`, `photo_local_contrast_sigma`, `photo_local_contrast`, `photo_octaves`, `photo_base_sigma`, `photo_weight_micro`, `photo_weight_fine`, `photo_weight_medium`, `photo_weight_large`, `photo_crevice_strength`, `photo_crevice_radius` |
-| Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_normalize`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits` |
+| Seam | `seam_mode`, `seam_target`, `seam_blend_width`, `seam_mask_softness`, `seam_detail_sigma`, `seam_detail_width` |
+| Photo | `photo_flatten_mode`, `photo_delight_sigma`, `photo_local_contrast_sigma`, `photo_local_contrast`, `photo_octaves`, `photo_base_sigma`, `photo_weight_micro`, `photo_weight_fine`, `photo_weight_medium`, `photo_weight_large`, `photo_crevice_strength`, `photo_crevice_radius` |
+| Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_bandpass_low_sigma`, `height_normalize`, `height_soft_k`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits` |
 | Normal | `normal_enabled`, `normal_strength`, `normal_convention`, `normal_method`, `normal_suffix_convention` |
 | AO | `ao_enabled`, `ao_radii`, `ao_strength`, `ao_power` |
 | Curvature | `curvature_enabled`, `curvature_radii`, `curvature_strength` |
@@ -291,8 +307,9 @@ same text, from the same source.
 
 - Sizes in pixels (radii, blurs) and the normal strength are defined at `reference_size` (1024) pixels across and
   scale with the image. That is also why the 512 px preview looks like the full export (finer detail aside).
-- `height_normalize = percentile` (the default) maps the 0.5 % and 99.5 % percentiles to black and white; use `none`
-  to keep a ready height byte for byte, or `equalize` for histogram equalisation.
+- `height_normalize = percentile` (the default) maps the 0.5 % and 99.5 % percentiles to black and white; `tanh`
+  soft-clips the z-score instead (the photo and foam presets use it); `none` keeps a ready height byte for byte;
+  `equalize` is histogram equalisation.
 - `height_dequantize_blur` is a small Gaussian blur of the raw height before the height chain, for 8-bit heights
   (see [8-bit heights](#8-bit-heights)). `normal_suffix_convention` names the normal `_Normal_GL` / `_Normal_DX`.
 - Pack channel sources: a map name (`ao`, `roughness`, `height`, `curvature`, `cavity`, `mask`, `metallic`...),

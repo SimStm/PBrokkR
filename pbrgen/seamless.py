@@ -9,9 +9,15 @@ Modes
   histogram_preserving  offset_blend done in a Gaussianised space and mapped back through the source histogram,
                         so the output has exactly the source's value distribution (no new greys in the band).
   periodic              periodic + smooth decomposition (Moisan 2011): removes only the smooth component caused by
-                        mismatched edges (e.g. a lighting gradient). No visible blend, but structures that do not
-                        line up across the edge stay misaligned. Values become continuous but slopes do not,
-                        so a normal map derived from it still shows the seam: use it for colour, not height.
+                        mismatched edges (e.g. a lighting gradient). No visible blend and no duplicated content, but
+                        structures that do not line up across the edge stay misaligned. Values become continuous,
+                        slopes do not. On a photo source this is enough: the height estimate (bands of blurs)
+                        smooths the kink, the derived normal's seam ratio is about 1 (the AWP foam recipe). On a
+                        raw height the kink shows in the normal: use periodic_blend.
+  periodic_blend        periodic, then the detail finer than detail_sigma (periodic minus its blur) goes through a
+                        narrow offset_blend (detail_width); the smooth part is left as Moisan made it. Fixes the
+                        slope kink of a raw height with little duplicated content (only fine detail, in a narrow
+                        band). offset_blend, by contrast, duplicates whole shapes in a wide band (ghost clumps).
   mirror                reference only: the 2x2 mirrored tile resized back. Tiles by construction, shows symmetry.
 
 Works on (H, W) and (H, W, C) float arrays; channels are processed independently.
@@ -19,7 +25,9 @@ Works on (H, W) and (H, W, C) float arrays; channels are processed independently
 import numpy as np
 from PIL import Image
 
-MODES = ("none", "offset_blend", "histogram_preserving", "periodic", "mirror")
+from . import filters
+
+MODES = ("none", "offset_blend", "histogram_preserving", "periodic", "periodic_blend", "mirror")
 
 
 def _smoothstep(t):
@@ -131,6 +139,13 @@ def periodic(image):
     return np.stack([_periodic_channel(image[..., c]) for c in range(image.shape[-1])], axis=-1)
 
 
+def periodic_blend(image, detail_sigma=4.0, detail_width=0.05, softness=1.0):
+    """Moisan's periodic part, with only its fine detail (finer than detail_sigma px) blended across the edges."""
+    base = periodic(image)
+    smooth = filters.gaussian_blur(base, detail_sigma)
+    return (smooth + offset_blend(base - smooth, detail_width, softness)).astype(np.float32)
+
+
 def mirror(image):
     h, w = image.shape[:2]
     top = np.concatenate([image, image[:, ::-1]], axis=1)
@@ -140,9 +155,9 @@ def mirror(image):
     return (out[0] if tiled.ndim == 2 else np.stack(out, axis=-1)).astype(np.float32)
 
 
-def make_seamless(image, mode="offset_blend", width=0.25, softness=1.0):
-    """Returns a tileable version of image. Value range is kept for every mode except periodic (may overshoot
-    slightly; callers clip or normalise)."""
+def make_seamless(image, mode="offset_blend", width=0.25, softness=1.0, detail_sigma=4.0, detail_width=0.05):
+    """Returns a tileable version of image. Value range is kept for every mode except periodic and periodic_blend
+    (may overshoot slightly; callers clip or normalise)."""
     if mode == "none":
         return image
     if mode == "offset_blend":
@@ -151,6 +166,8 @@ def make_seamless(image, mode="offset_blend", width=0.25, softness=1.0):
         return histogram_preserving(image, width, softness)
     if mode == "periodic":
         return periodic(image)
+    if mode == "periodic_blend":
+        return periodic_blend(image, detail_sigma, detail_width, softness)
     if mode == "mirror":
         return mirror(image)
     raise ValueError(f"unknown seam mode '{mode}' {MODES}")

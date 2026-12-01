@@ -27,6 +27,8 @@ CASES = [
     ("photo_rock, large forms, clamped roughness, seam off", "photo_rock", {},
      {"detail_scale": 0.8, "roughness": -1.0, "seamless": False}),
     ("from_normal, crevices are photo only", "from_normal", {}, {"crevices": 1.0, "relief_depth": 0.0}),
+    ("seamless on: periodic for a photo", None, {"input_kind": "photo"}, {"seamless": True}),
+    ("seamless on: offset_blend for a normal map", None, {"input_kind": "normal"}, {"seamless": True}),
     ("overrides win over macros and set the kind", None, {"input_kind": "photo", "normal_strength": 7.0},
      {"relief_depth": 2.0, "crevices": 0.5, "invert": False}),
 ]

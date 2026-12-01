@@ -27,14 +27,31 @@ else photo. The user can override it.
 
 `offset_blend` (variance-preserving blend with a half-tile-offset copy, Heitz & Neyret 2018),
 `histogram_preserving` (same blend in Gaussianised space, mapped back to the source histogram), `periodic`
-(periodic + smooth decomposition, Moisan 2011; values continuous, slopes may kink), `mirror` (reference only),
-`none`. `seam_target = source` blends the input before estimation; `height` blends the estimated height and
-leaves the colour untouched.
+(periodic + smooth decomposition, Moisan 2011; values continuous, slopes may kink), `periodic_blend` (Moisan,
+then only the detail finer than `seam_detail_sigma` goes through an `offset_blend` of width `seam_detail_width`),
+`mirror` (reference only), `none`. `seam_target = source` blends the input before estimation; `height` blends the
+estimated height and leaves the colour untouched.
+
+Which mode where (measured in round 3: seam ratio of the derived normal, ~1 = invisible; correlation of the height
+with its half-tile roll, a spike = duplicated content): photos `periodic` (rock 0.95 / +0.17 vs the photo's own
++0.19; foam 1.07 / -0.09; the estimate's band blurs smooth Moisan's slope kink, as in the AWP foam recipe); raw
+heights `periodic_blend` (~1.1, small duplication; plain `periodic` leaves ~1.25); `offset_blend` hides the seam
+but duplicates (+0.78 on the rock). The `seamless` macro follows this per input kind (`offset_blend` stays for
+normal maps). `periodic` and `periodic_blend` may overshoot [0, 1]: the output is not clipped, and `io.to_gray`
+clips before the sRGB decode (a negative value gave NaN in the power).
+
+**Photo flatten** (`photo_flatten_mode`, `height_from_photo.flatten_fit`): `plane` / `poly2` fit the log of the
+encoded mean of RGB (not linear luma: the ratio is applied to encoded values) on a 4 px grid by least squares and
+divide it out of every channel, mean kept. It runs before the seam pass (a fitted ramp is not periodic), as the
+cached stage `flatten`; `blur` (default) skips it and leaves only the log-space de-lighting.
 
 ## Height chain (`pipeline.make_height`)
 
-(`height_dequantize_blur`, on the raw height) -> invert -> high-pass -> blur -> normalise (`percentile` default:
-0.5 / 99.5 %, `equalize` or `none`) -> levels -> contrast -> gamma. Saved as 16-bit by default.
+(`height_dequantize_blur`, on the raw height) -> invert -> high-pass -> low cut (`height_bandpass_low_sigma`:
+order-4 Butterworth `r^8 / (1 + r^8)`, `r = f * 2 pi sigma`, mean kept: wavelengths above `2 pi sigma` go, shorter
+ones keep full strength) -> blur -> normalise (`percentile` default: 0.5 / 99.5 %; `tanh`: `tanh(z / height_soft_k)`
+then min..max, monotonic, no plateau; `equalize` or `none`) -> levels -> contrast -> gamma. Saved as 16-bit by
+default.
 
 **8-bit warning** (`diagnostics.py`): for `input_kind = height`, when the source channel has 2..256 levels on a
 16-bit grid and a slope map (normal, curvature, cavity, roughness, smoothness, a pack using roughness) is written,

@@ -30,8 +30,10 @@ HELP = {
     "albedo_enabled": ("Também grava a entrada colorida (já repetível) como <prefixo>_Albedo.png.",
                        "Útil com foto + Tornar repetível: o albedo sai com a mesma emenda dos outros mapas.",
                        "Useful with a photo + seamless: the albedo gets the same seam fix as the other maps."),
-    "seam_mode": ("Como uma entrada que não repete passa a repetir. none supõe que ela já repete. periodic mantém "
-                  "os valores contínuos, mas não as inclinações: use em cor, e offset_blend em altura.",
+    "seam_mode": ("Como uma entrada que não repete passa a repetir. none supõe que ela já repete. periodic "
+                  "(Moisan) para fotos: não duplica nada, e a estimativa da altura suaviza a quebra da inclinação. "
+                  "periodic_blend para heightmaps: Moisan mais uma mistura estreita só do detalhe fino. offset_blend "
+                  "esconde qualquer emenda, mas duplica conteúdo (aglomerados fantasmas).",
                   "Se a imagem já repete (como o heightmap da espuma do AWP), deixe none: o offset_blend cria "
                   "aglomerados fantasmas.",
                   "If the image already tiles (like the AWP foam height), keep none: offset_blend adds ghost "
@@ -44,9 +46,22 @@ HELP = {
                          "(0 a 0,5). 0 = sem efeito.",
                          "De 0,2 a 0,3 esconde bem a emenda; mais largo mistura mais e borra os detalhes.",
                          "0.2 to 0.3 hides the seam well; wider blends more and smears detail."),
+    "seam_detail_sigma": ("periodic_blend: o detalhe mais fino que este sigma gaussiano (px) é misturado nas bordas; "
+                          "as formas maiores ficam com a parte periódica de Moisan, sem mistura.",
+                          "4 serve para quase tudo; suba se a emenda ainda aparecer no normal.",
+                          "4 suits almost everything; raise it if the seam still shows in the normal."),
+    "seam_detail_width": ("periodic_blend: largura da faixa das bordas onde o detalhe é misturado, como fração do "
+                          "tamanho (0 a 0,5). Estreita = pouco detalhe duplicado.",
+                          "De 0,03 a 0,08. Mais larga esconde mais e duplica mais.",
+                          "0.03 to 0.08. Wider hides more and duplicates more."),
     "seam_mask_softness": ("Quanto da faixa é uma rampa suave (0 a 1). 0 = troca seca.",
                            "Deixe em 1 para altura; abaixe só se aparecer duplicação na faixa.",
                            "Keep 1 for height; lower it only if the band shows doubling."),
+    "photo_flatten_mode": ("Achatamento da luz da foto. blur: só a remoção de luz em log (photo_delight_sigma). "
+                           "plane / poly2: antes divide um plano ou uma quádrica ajustados ao log da luminância (um "
+                           "degradê de luz atravessando a foto), antes da emenda, e depois remove a luz.",
+                           "Foto mais clara de um lado? Use plane; com o centro mais claro (vinheta), poly2.",
+                           "Photo brighter on one side? Use plane; brighter in the middle (vignette), poly2."),
     "photo_delight_sigma": ("Remove a iluminação maior que este sigma (px), por razão. 0 = desligado.",
                             "Foto com sombra grande ou vinheta? Diminua para 64.",
                             "Photo with a large shadow or vignette? Lower it to 64."),
@@ -92,7 +107,19 @@ HELP = {
     "height_blur": ("Sigma (px) do desfoque gaussiano que suaviza a altura. 0 = desligado.",
                     "De 0,5 a 1,5 tira serrilhado e ruído sem perder a forma.",
                     "0.5 to 1.5 removes aliasing and noise and keeps the shape."),
-    "height_normalize": ("Mapeamento do intervalo: esticar por percentil, equalizar o histograma ou nenhum.",
+    "height_bandpass_low_sigma": ("Corte espectral seco dos comprimentos de onda maiores que 2 pi sigma (px): "
+                                  "tira redemoinhos e manchas de baixa frequência e mantém todo o resto, ao "
+                                  "contrário do height_highpass, que é suave. 0 = desligado.",
+                                  "Redemoinhos ou manchas grandes viraram relevo? De 16 a 48 (corta formas acima "
+                                  "de 100 a 300 px).",
+                                  "Swirls or large blotches turned into relief? 16 to 48 (cuts shapes above 100 to "
+                                  "300 px)."),
+    "height_soft_k": ("height_normalize = tanh: os z-scores passam por tanh(z / k) e depois são esticados para 0 a 1. "
+                      "k menor achata mais os extremos; de 1,5 a 2,5.",
+                      "1,8 é a receita da espuma do AWP (tanh de 0,55 z).",
+                      "1.8 is the AWP foam recipe (tanh of 0.55 z)."),
+    "height_normalize": ("Mapeamento do intervalo: esticar por percentil, tanh (corte suave em média ± "
+                         "height_soft_k desvios, sem platôs), equalizar o histograma ou nenhum.",
                          "none mantém a altura original byte a byte (com levels, contrast e gamma neutros).",
                          "none keeps the original height byte for byte (with neutral levels, contrast and gamma)."),
     "height_low_percentile": ("Percentil que vira 0 quando height_normalize = percentile.",
@@ -113,8 +140,8 @@ HELP = {
     "height_gamma": ("Gama (altura ** gama). Acima de 1 afina os picos e alarga os vales.",
                      "1,5 dá calombos arredondados; 0,7 dá platôs com frestas finas.",
                      "1.5 gives rounded lumps; 0.7 gives plateaus with thin gaps."),
-    "height_dequantize_blur": ("Sigma (px) de um desfoque gaussiano aplicado à altura bruta, antes da cadeia da altura, "
-                               "para esconder os degraus de uma fonte de 8 bits no normal e nas inclinações. "
+    "height_dequantize_blur": ("Sigma (px) de um desfoque gaussiano aplicado à altura bruta, antes da cadeia da "
+                               "altura, para esconder os degraus de uma fonte de 8 bits no normal e nas inclinações. "
                                "0 = desligado.",
                                "Altura de 8 bits fazendo curvas de nível no normal? Comece com o valor que o aviso "
                                "sugere (perto de 1); o ideal é uma fonte de 16 bits.",
@@ -133,7 +160,8 @@ HELP = {
     "normal_suffix_convention": ("Nomeia o arquivo do normal pela convenção: <prefixo>_Normal_GL.png ou "
                                  "<prefixo>_Normal_DX.png (exportação standalone).",
                                  "Ligue quando a mesma pasta vai para engines diferentes: o nome diz qual verde é.",
-                                 "Turn it on when one folder feeds different engines: the name says which green it is."),
+                                 "Turn it on when one folder feeds different engines: the name says which green "
+                                 "it is."),
     "normal_method": ("Filtro de gradiente: sobel (mais suave) ou diferenças centrais (mais nítido).",
                       "central para detalhe fino e nítido; sobel esconde ruído.",
                       "central for crisp fine detail; sobel hides noise."),

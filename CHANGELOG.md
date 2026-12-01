@@ -9,6 +9,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Photo to height with the AWP foam lessons: `seam_mode = periodic_blend` (Moisan + a narrow blend of the fine detail
+  only) for raw heights, `periodic` documented and measured as the photo mode (no duplicated content), the
+  "Make tileable" macro picks per input kind; `photo_flatten_mode` (plane / poly2 light-gradient fit),
+  `height_normalize = tanh` with `height_soft_k`, `height_bandpass_low_sigma` (sharp low cut). Presets: `photo_rock`
+  periodic + tanh, `foam_mat` / `foam_mat_seam` tanh (the latter periodic_blend), new `photo_foam_topdown` (the
+  AWP foam mat recipe, correlation 0.993 with its bake).
+  OKF: [`knowledge/changes/2026-12-01/photo-height-foam-lessons/`](knowledge/changes/2026-12-01/photo-height-foam-lessons/README.md)
 - Engine export profiles (`export_profile`, CLI `--profile`, "Engine / destino" in the app's Export step):
   `unity_urp`, `unity_hdrp`, `unreal` and `godot` write the engine's file set (names, MaskMap /
   MetallicSmoothness / ORM packing, normal convention, 16-bit height) with `<prefix>_IMPORT_NOTES.md`;
@@ -26,6 +33,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   this changelog, a complete README with screenshots, a wider `.gitignore`. Scripts read the Driver2Driving
   sample path from `PBRGEN_D2D_ROOT` (default: a sibling checkout) instead of a hard-coded drive path.
   OKF: [`knowledge/changes/2026-11-30/agents-knowledge-bootstrap/`](knowledge/changes/2026-11-30/agents-knowledge-bootstrap/README.md)
+
+### Fixed
+
+- `io.to_gray(..., "luma")` clips colour before the sRGB decode: a periodic seam pass could push values below 0
+  and produce NaN.
+  OKF: [`knowledge/changes/2026-12-01/photo-height-foam-lessons/`](knowledge/changes/2026-12-01/photo-height-foam-lessons/README.md)
 
 ## [1.0.0] - 2026-11-29
 

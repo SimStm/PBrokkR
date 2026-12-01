@@ -63,8 +63,13 @@ const APPLY = {
     p.cavity_strength = r4(p.cavity_strength * (1 + 0.5 * v));
   },
   seamless(p, on) {
+    // On: the mode that passed the seam tests for the kind (periodic: no duplicated content).
     if (!on) p.seam_mode = "none";
-    else if (p.seam_mode === "none") p.seam_mode = "offset_blend";
+    else if (p.seam_mode === "none") {
+      if (p.input_kind === "photo") p.seam_mode = "periodic";
+      else if (p.input_kind === "height") p.seam_mode = "periodic_blend";
+      else p.seam_mode = "offset_blend";
+    }
   },
   invert(p, on) {
     if (on) p.height_invert = !p.height_invert;

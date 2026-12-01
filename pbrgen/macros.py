@@ -77,10 +77,16 @@ def _crevices(p, v):
 
 
 def _seamless(p, on):
+    # On: the mode that passed the seam tests for the kind (periodic: no duplicated content).
     if not on:
         p["seam_mode"] = "none"
     elif p["seam_mode"] == "none":
-        p["seam_mode"] = "offset_blend"
+        if p["input_kind"] == "photo":
+            p["seam_mode"] = "periodic"
+        elif p["input_kind"] == "height":
+            p["seam_mode"] = "periodic_blend"
+        else:
+            p["seam_mode"] = "offset_blend"
 
 
 def _invert(p, on):

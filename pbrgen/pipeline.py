@@ -28,14 +28,17 @@ OUTPUT_NAMES = {
 
 def make_input_seamless(image, params):
     """Makes the image tile with params.seam_mode (see pbrgen/seamless.py). Works on colour, height or normals."""
-    out = seamless.make_seamless(image, params.seam_mode, params.seam_blend_width, params.seam_mask_softness)
+    out = seamless.make_seamless(image, params.seam_mode, params.seam_blend_width, params.seam_mask_softness,
+                                 params.seam_detail_sigma * params.pixel_scale(image.shape[1]),
+                                 params.seam_detail_width)
     if params.input_kind == "normal" and params.seam_mode != "none" and out.ndim == 3:
         # Blended normals are shorter than 1: re-normalise the vectors, keep the encoding.
         n = out[..., :3] * 2.0 - 1.0
         n /= np.sqrt((n * n).sum(axis=-1, keepdims=True)) + 1e-8
         out = out.copy()
         out[..., :3] = n * 0.5 + 0.5
-    return np.clip(out, 0.0, 1.0).astype(np.float32) if params.seam_mode != "periodic" else out
+    return np.clip(out, 0.0, 1.0).astype(np.float32) if params.seam_mode not in ("periodic", "periodic_blend") \
+        else out
 
 
 def estimate_height_from_photo(image, params):
@@ -58,14 +61,17 @@ def estimate_height_from_photo(image, params):
 
 
 def make_height(gray, params):
-    """Applies the height chain to a single-channel image: invert, high-pass, blur, normalise, levels, contrast,
-    gamma. The result is in [0, 1]."""
+    """Applies the height chain to a single-channel image: invert, high-pass, band-pass low cut, blur, normalise,
+    levels, contrast, gamma. The result is in [0, 1]."""
     scale = params.pixel_scale(gray.shape[1])
     height = filters.invert(gray) if params.height_invert else gray
     height = filters.high_pass(height, params.height_highpass * scale)
+    height = filters.low_cut(height, params.height_bandpass_low_sigma * scale)
     height = filters.gaussian_blur(height, params.height_blur * scale)
     if params.height_normalize == "percentile":
         height = filters.normalize(height, params.height_low_percentile, params.height_high_percentile)
+    elif params.height_normalize == "tanh":
+        height = filters.soft_normalize(height, params.height_soft_k)
     elif params.height_normalize == "equalize":
         height = filters.equalize(height)
     else:
@@ -79,7 +85,9 @@ def make_height(gray, params):
 
 # Parameters each cached stage depends on (besides the ones of the stages before it).
 _SOURCE_KEYS = ("resize",)
-_SEAMLESS_KEYS = ("seam_mode", "seam_target", "seam_blend_width", "seam_mask_softness", "input_kind")
+_FLATTEN_KEYS = ("photo_flatten_mode", "input_kind", "input_channel")
+_SEAMLESS_KEYS = ("seam_mode", "seam_target", "seam_blend_width", "seam_mask_softness", "seam_detail_sigma",
+                  "seam_detail_width", "reference_size", "input_kind")
 _ESTIMATE_KEYS = ("input_kind", "input_channel", "input_normal_convention", "reference_size",
                   "photo_delight_sigma", "photo_local_contrast_sigma", "photo_local_contrast", "photo_octaves",
                   "photo_base_sigma", "photo_weight_micro", "photo_weight_fine", "photo_weight_medium",
@@ -136,7 +144,12 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
     image = _cached(cache, "source", source_key, lambda: timed("resize", io.resize, image, params.resize),
                     cached_stages)
     extras["source"] = image
-    seamless_key = source_key + _stage_key(params, _SEAMLESS_KEYS)
+    flatten_key = source_key + _stage_key(params, _FLATTEN_KEYS)
+    if params.input_kind == "photo" and params.photo_flatten_mode != "blur":
+        image = _cached(cache, "flatten", flatten_key, lambda: timed(
+            "flatten", height_from_photo.flatten_fit, image, params.photo_flatten_mode, params.input_channel),
+            cached_stages)
+    seamless_key = flatten_key + _stage_key(params, _SEAMLESS_KEYS)
     if params.seam_target == "source":
         image = _cached(cache, "seamless", seamless_key,
                         lambda: timed("seamless", make_input_seamless, image, params), cached_stages)
@@ -146,7 +159,9 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
         raw_height = timed("estimate_height", estimate_height_from_photo, image, params)
         if params.seam_target == "height":
             raw_height = timed("seamless", seamless.make_seamless, raw_height, params.seam_mode,
-                               params.seam_blend_width, params.seam_mask_softness)
+                               params.seam_blend_width, params.seam_mask_softness,
+                               params.seam_detail_sigma * params.pixel_scale(raw_height.shape[1]),
+                               params.seam_detail_width)
         return raw_height
 
     raw = _cached(cache, "estimate", seamless_key + _stage_key(params, _ESTIMATE_KEYS), estimate, cached_stages)

@@ -81,7 +81,7 @@ def test_cli_macro_reproduces_the_ui_mapping():
         with open(os.path.join(ROOT, "presets", "foam_mat.json"), encoding="utf-8") as fh:
             preset = json.load(fh)
         assert saved["normal_strength"] == preset["normal_strength"] * 1.5
-        assert saved["seam_mode"] == "offset_blend"
+        assert saved["seam_mode"] == "periodic_blend"  # the seamless macro on a height
         assert saved["ao_strength"] == 5.0  # --set wins over the macro
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             assert cli.main(["generate", source, "-o", out, "--macro", "relief_depth=99"]) == 2

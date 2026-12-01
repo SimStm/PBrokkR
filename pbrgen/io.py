@@ -53,7 +53,8 @@ def to_gray(image, channel="luma"):
     if image.ndim == 2:
         return image.astype(np.float32)
     if channel == "luma":
-        return (srgb_to_linear(image[..., :3]) @ _LUMA_WEIGHTS).astype(np.float32)
+        # Clipped first: a periodic seam pass may push colour slightly outside [0, 1] (NaN in the power).
+        return (srgb_to_linear(np.clip(image[..., :3], 0.0, 1.0)) @ _LUMA_WEIGHTS).astype(np.float32)
     if channel == "average":
         return image[..., :3].mean(axis=-1).astype(np.float32)
     index = "rgba".index(channel)

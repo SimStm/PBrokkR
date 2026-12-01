@@ -5,10 +5,13 @@
   "input_channel": "luma",
   "input_normal_convention": "opengl",
   "albedo_enabled": true,
-  "seam_mode": "offset_blend",
+  "seam_mode": "periodic",
   "seam_target": "source",
   "seam_blend_width": 0.25,
   "seam_mask_softness": 1.0,
+  "seam_detail_sigma": 4.0,
+  "seam_detail_width": 0.05,
+  "photo_flatten_mode": "blur",
   "photo_delight_sigma": 128.0,
   "photo_local_contrast_sigma": 32.0,
   "photo_local_contrast": 0.0,
@@ -23,7 +26,10 @@
   "height_invert": false,
   "height_highpass": 0.0,
   "height_blur": 0.0,
-  "height_normalize": "percentile",
+  "height_dequantize_blur": 0.0,
+  "height_bandpass_low_sigma": 0.0,
+  "height_normalize": "tanh",
+  "height_soft_k": 1.8,
   "height_low_percentile": 1.0,
   "height_high_percentile": 99.0,
   "height_levels_low": 0.0,
@@ -35,6 +41,7 @@
   "normal_strength": 8.0,
   "normal_convention": "opengl",
   "normal_method": "sobel",
+  "normal_suffix_convention": false,
   "ao_enabled": true,
   "ao_radii": [
     2.0,
@@ -69,5 +76,6 @@
   "pack_r": "metallic",
   "pack_g": "ao",
   "pack_b": "1",
-  "pack_a": "1-roughness"
+  "pack_a": "1-roughness",
+  "export_profile": "standalone"
 }

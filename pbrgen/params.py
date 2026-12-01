@@ -37,16 +37,26 @@ class Params:
 
     # Seamless ------------------------------------------------------------------------------------------------------
     seam_mode: str = _p("none", "How a non-tiling input is made to tile (see pbrgen/seamless.py). none assumes it "
-                                "already tiles. periodic keeps values continuous but not slopes: use it for colour, "
-                                "offset_blend for height.",
-                        ("none", "offset_blend", "histogram_preserving", "periodic", "mirror"))
+                                "already tiles. periodic (Moisan) for photos: no duplicated content, and the height "
+                                "estimate smooths the slope kink. periodic_blend for heights: Moisan plus a narrow "
+                                "blend of the fine detail only. offset_blend hides any seam but duplicates content "
+                                "(ghost clumps).",
+                        ("none", "offset_blend", "histogram_preserving", "periodic", "periodic_blend", "mirror"))
     seam_target: str = _p("source", "Apply to the source image before height estimation, or to the estimated "
                                     "height only (the colour stays as it is).", ("source", "height"))
     seam_blend_width: float = _p(0.25, "Width of the band along the edges where the half-offset copy takes over, "
                                        "as a fraction of the size (0..0.5). 0 = identity.")
     seam_mask_softness: float = _p(1.0, "Share of the band that is a smooth ramp (0..1). 0 = hard switch.")
+    seam_detail_sigma: float = _p(4.0, "periodic_blend: detail finer than this Gaussian sigma (px) is blended across "
+                                       "the edges; coarser shapes keep Moisan's periodic part untouched.")
+    seam_detail_width: float = _p(0.05, "periodic_blend: width of the edge band where the detail is blended, as a "
+                                        "fraction of the size (0..0.5). Narrow: little duplicated detail.")
 
     # Height from a photo (input_kind = photo) ----------------------------------------------------------------------
+    photo_flatten_mode: str = _p("blur", "Lighting flatten of a photo. blur: only the log-space de-lighting "
+                                         "(photo_delight_sigma). plane / poly2: first divide out a fitted plane or "
+                                         "quadratic of the log luminance (a light gradient across the photo), before "
+                                         "the seam pass, then the de-lighting.", ("blur", "plane", "poly2"))
     photo_delight_sigma: float = _p(128.0, "Remove lighting larger than this sigma (px), as a ratio. 0 = off.")
     photo_local_contrast_sigma: float = _p(32.0, "Neighbourhood (px) of the local contrast normalisation.")
     photo_local_contrast: float = _p(0.0, "Local contrast normalisation amount (0..1). Evens out flat and busy "
@@ -68,8 +78,14 @@ class Params:
     height_dequantize_blur: float = _p(0.0, "Gaussian sigma (px) applied to the raw height before the height chain, "
                                             "to hide the steps of an 8-bit source in normals and slopes. 0 = off; "
                                             "about 0.5..2 for an 8-bit height (a run warns with a suggestion).")
-    height_normalize: str = _p("percentile", "Range mapping: percentile stretch, histogram equalisation, or none.",
-                               ("percentile", "equalize", "none"))
+    height_bandpass_low_sigma: float = _p(0.0, "Sharp spectral cut of wavelengths longer than 2 pi sigma (px): "
+                                               "removes low-frequency swirls and blotches but keeps everything "
+                                               "smaller, unlike the gentle height_highpass. 0 = off.")
+    height_normalize: str = _p("percentile", "Range mapping: percentile stretch, tanh soft clip (mean +- "
+                                             "height_soft_k std, no flat plates), histogram equalisation, or none.",
+                               ("percentile", "tanh", "equalize", "none"))
+    height_soft_k: float = _p(1.8, "height_normalize = tanh: z-scores are squashed by tanh(z / k), then stretched "
+                                   "to 0..1. Smaller k flattens the extremes more; about 1.5..2.5.")
     height_low_percentile: float = _p(0.5, "Percentile mapped to 0 when height_normalize = percentile.")
     height_high_percentile: float = _p(99.5, "Percentile mapped to 1 when height_normalize = percentile.")
     height_levels_low: float = _p(0.0, "Levels input black point, after normalisation.")
@@ -151,6 +167,10 @@ class Params:
             raise ValueError("photo_local_contrast must be in [0, 1]")
         if not 0.0 <= self.mask_coverage <= 1.0:
             raise ValueError("mask_coverage must be in [0, 1]")
+        if not 0.0 <= self.seam_detail_width <= 0.5:
+            raise ValueError("seam_detail_width must be in [0, 0.5]")
+        if self.height_soft_k <= 0.0:
+            raise ValueError("height_soft_k must be > 0")
         if self.height_dequantize_blur < 0.0:
             raise ValueError("height_dequantize_blur must be >= 0")
         if self.roughness_min > self.roughness_max:
@@ -228,6 +248,8 @@ GROUPS = (
 RANGES = {
     "reference_size": (0, 4096, 256), "resize": (0, 4096, 256),
     "seam_blend_width": (0.0, 0.5, 0.01), "seam_mask_softness": (0.0, 1.0, 0.05),
+    "seam_detail_sigma": (0.5, 32.0, 0.5), "seam_detail_width": (0.0, 0.25, 0.01),
+    "height_bandpass_low_sigma": (0.0, 128.0, 1.0), "height_soft_k": (0.5, 5.0, 0.05),
     "photo_delight_sigma": (0.0, 512.0, 4.0), "photo_local_contrast_sigma": (2.0, 256.0, 2.0),
     "photo_local_contrast": (0.0, 1.0, 0.05), "photo_octaves": (1, 10, 1), "photo_base_sigma": (0.5, 8.0, 0.25),
     "photo_weight_micro": (0.0, 2.0, 0.05), "photo_weight_fine": (0.0, 2.0, 0.05),
