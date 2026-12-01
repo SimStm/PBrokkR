@@ -7,6 +7,7 @@ import json
 from dataclasses import MISSING, asdict, dataclass, field, fields
 
 from .param_help import AFFECTS, AFFECTS_BY_GROUP, HELP
+from .profiles import PROFILE_KEYS
 
 
 def _p(default, doc, choices=None):
@@ -127,6 +128,12 @@ class Params:
     pack_b: str = _p("1", "Source of B (detail mask in a Unity mask map).")
     pack_a: str = _p("1-roughness", "Source of A (smoothness in a Unity mask map).")
 
+    # Export --------------------------------------------------------------------------------------------------------
+    export_profile: str = _p("standalone", "Files to write (pbrgen/profiles.py): standalone = the loose maps chosen "
+                                           "here; unity_urp, unity_hdrp, unreal, godot = that engine's material set "
+                                           "with its channel packing, normal convention, 16-bit height, a manifest "
+                                           "and import notes.", PROFILE_KEYS)
+
     # ---------------------------------------------------------------------------------------------------------------
     def validate(self):
         for f in fields(self):
@@ -214,6 +221,7 @@ GROUPS = (
     ("Roughness", ("roughness_", "smoothness_")),
     ("Mask", ("mask_",)),
     ("Pack", ("metallic", "pack_")),
+    ("Export", ("export_",)),
 )
 
 # Suggested slider ranges (min, max, step) for numeric parameters. Values outside are still accepted.

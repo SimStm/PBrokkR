@@ -33,7 +33,9 @@ None.
 
 ## Recheck in future
 
-None.
+| Item | Goal | Leftovers |
+| --- | --- | --- |
+| [`export-profiles`](./recheck-in-future/export-profiles/README.md) | Engine export profiles | import each set in Unity URP / HDRP, UE5, Godot 4 and check the notes |
 
 ## Done
 

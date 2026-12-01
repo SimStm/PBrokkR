@@ -83,6 +83,11 @@
 
     <section class="step" id="step-export">
       <h2><span class="num">3</span><span data-i18n="step.export"></span></h2>
+      <label class="row"><span class="label" data-i18n="export.profile"></span>
+        <select id="export-profile"></select>
+      </label>
+      <div id="export-profile-desc" class="muted small profile-desc"></div>
+      <div id="export-by-profile" class="warn small" hidden data-i18n="export.byProfile"></div>
       <label class="row"><span class="label" data-i18n="export.convention"></span>
         <select id="export-convention">
           <option value="opengl" data-i18n="export.opengl"></option>
@@ -104,6 +109,8 @@
       <label class="row"><span class="label" data-i18n="export.prefix"></span>
         <input id="export-prefix" type="text" spellcheck="false">
       </label>
+      <div class="label" data-i18n="export.files"></div>
+      <ul id="export-files" class="planned-files small muted"></ul>
       <button id="export-go" type="button" class="primary wide" disabled data-i18n="export.go"></button>
       <details class="sub">
         <summary data-i18n="export.savePreset"></summary>

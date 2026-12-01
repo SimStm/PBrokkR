@@ -186,7 +186,7 @@ def test_manifest_and_params_notes_describe_every_file():
             manifest = json.load(fh)
         assert manifest["profile"] == "standalone" and manifest["normal_convention"] == "opengl"
         files = {row["map"]: row for row in manifest["files"]}
-        assert set(files) == set(written) - {"manifest", "params"}
+        assert set(files) == set(written) - {"manifest", "params", "notes"}
         for name, row in files.items():
             assert os.path.isfile(os.path.join(tmp, row["file"])) and os.sep not in row["file"]
             assert row["color_space"] == ("sRGB" if name == "albedo" else "linear")

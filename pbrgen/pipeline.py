@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 
-from . import derive, diagnostics, filters, height_from_photo, io, manifest, seamless
+from . import derive, diagnostics, filters, height_from_photo, io, manifest, profiles, seamless
 from .params import Params, save_json
 
 # Output file suffix per map name. Order is the write order.
@@ -160,13 +160,16 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
     height = maps["height"]
     scale = params.pixel_scale(height.shape[1])
 
-    needs_cavity = params.cavity_enabled or (params.roughness_enabled and params.roughness_cavity_weight > 0)
-    needs_curvature = params.curvature_enabled or (params.roughness_enabled and params.roughness_curvature_weight > 0)
+    # An engine export profile needs its maps whatever the *_enabled switches say (profiles.required_maps).
+    required = profiles.required_maps(params)
+    roughness_on = params.roughness_enabled or params.smoothness_enabled or "roughness" in required
+    needs_cavity = params.cavity_enabled or (roughness_on and params.roughness_cavity_weight > 0)
+    needs_curvature = params.curvature_enabled or (roughness_on and params.roughness_curvature_weight > 0)
 
-    if params.normal_enabled:
+    if params.normal_enabled or "normal" in required:
         maps["normal"] = timed("normal", derive.normal_map, height, params.normal_strength,
                                params.normal_convention, params.normal_method, params.reference_size)
-    if params.ao_enabled:
+    if params.ao_enabled or "ao" in required:
         maps["ao"] = timed("ao", derive.ambient_occlusion, height, [r * scale for r in params.ao_radii],
                            params.ao_strength, params.ao_power)
     if needs_curvature:
@@ -175,7 +178,7 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
     if needs_cavity:
         maps["cavity"] = timed("cavity", derive.cavity_map, height, params.cavity_radius * scale,
                                params.cavity_strength)
-    if params.roughness_enabled or params.smoothness_enabled:
+    if roughness_on:
         maps["roughness"] = timed(
             "roughness", derive.roughness_map, maps.get("cavity"), maps.get("curvature"), height,
             params.roughness_cavity_weight, params.roughness_curvature_weight, params.roughness_height_weight,
@@ -190,7 +193,7 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
             sources["ao"] = np.ones(height.shape, dtype=np.float32)
         maps["packed"] = timed("pack", derive.pack_channels, sources, params.pack_spec())
 
-    if params.albedo_enabled and image.ndim == 3 and params.input_kind != "normal":
+    if (params.albedo_enabled or "albedo" in required) and image.ndim == 3 and params.input_kind != "normal":
         maps["albedo"] = np.clip(image, 0.0, 1.0)
 
     # Maps computed only as inputs for others are not outputs.
@@ -198,7 +201,7 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
         maps.pop("curvature", None)
     if not params.cavity_enabled:
         maps.pop("cavity", None)
-    if not params.roughness_enabled:
+    if not params.roughness_enabled and "roughness" not in required:
         maps.pop("roughness", None)
     return maps
 
@@ -221,19 +224,30 @@ def output_suffix(name, params):
 
 
 def write_outputs(maps, out_dir, params):
-    """Writes each map as <out_dir>/<prefix>_<Name>.png, then <prefix>_manifest.json (what each file holds).
-    Returns {name: path}, with "manifest" last."""
+    """Writes the files of params.export_profile (pbrgen/profiles.py; standalone: <prefix>_<Name>.png per map),
+    then <prefix>_manifest.json (what each file holds) and <prefix>_IMPORT_NOTES.md (how to import them).
+    Returns {name: path}: map names for standalone, file roles (base_color, orm, ...) for engine profiles, then
+    "manifest" and "notes"."""
     os.makedirs(out_dir, exist_ok=True)
     written, rows = {}, []
-    for name, array in maps.items():
-        file_name = f"{params.output_prefix}_{output_suffix(name, params)}.png"
-        bits = params.height_bits if name == "height" else 8
-        io.save_png(os.path.join(out_dir, file_name), array, bits)
-        written[name] = os.path.join(out_dir, file_name)
-        rows.append(manifest.entry(name, file_name, array, bits, params))
+    for row, array in profiles.outputs(maps, params):
+        io.save_png(os.path.join(out_dir, row["file"]), array, row["bit_depth"])
+        written[row["map"]] = os.path.join(out_dir, row["file"])
+        rows.append(row)
     path = os.path.join(out_dir, manifest.manifest_name(params))
-    written["manifest"] = manifest.write(path, manifest.build(params, rows, maps["height"].shape))
+    written["manifest"] = manifest.write(path, manifest.build(params, rows, maps["height"].shape,
+                                                              params.export_profile))
+    written["notes"] = os.path.join(out_dir, profiles.notes_name(params))
+    with open(written["notes"], "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(profiles.import_notes(params, rows))
     return written
+
+
+def planned_files(maps, params):
+    """The file names an export of these maps writes, in order (the web UI lists them before exporting)."""
+    names = [row["file"] for row, _ in profiles.outputs(maps, params, build=False)]
+    return names + [manifest.manifest_name(params), profiles.notes_name(params),
+                    f"{params.output_prefix}_params.json"]
 
 
 def export(maps, out_dir, params):
@@ -241,5 +255,6 @@ def export(maps, out_dir, params):
     both end here, so they write the same files."""
     written = write_outputs(maps, out_dir, params)
     written["params"] = os.path.join(out_dir, f"{params.output_prefix}_params.json")
-    save_json(params, written["params"], manifest.params_meta(params))
+    save_json(params, written["params"],
+              manifest.params_meta(params, profiles.output_convention(params), params.export_profile))
     return written

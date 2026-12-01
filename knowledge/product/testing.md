@@ -9,11 +9,11 @@ tags: [product, tests]
 
 | Check | Command | Covers |
 | --- | --- | --- |
-| Unit + integration | `python -m pytest -q tests` | core filters and maps (`test_core.py`), seamless / photo / normal input (`test_step2.py`), CLI parsing, exit codes and reproducibility (`test_cli.py`), the HTTP API, cache and byte-identical export vs CLI (`test_server.py`), macro parity Python/JS, neutral macros, help in both languages (`test_macros.py`), 16-bit PNG decoding, the 8-bit height warning, `height_dequantize_blur`, the manifest and `$output` notes (`test_precision_and_manifest.py`) |
+| Unit + integration | `python -m pytest -q tests` | core filters and maps (`test_core.py`), seamless / photo / normal input (`test_step2.py`), CLI parsing, exit codes and reproducibility (`test_cli.py`), the HTTP API, cache and byte-identical export vs CLI (`test_server.py`), macro parity Python/JS, neutral macros, help in both languages (`test_macros.py`), 16-bit PNG decoding, the 8-bit height warning, `height_dequantize_blur`, the manifest and `$output` notes (`test_precision_and_manifest.py`), export profiles: names, channel order, normal green sign, colour spaces, import notes, CLI `--profile`, `/api/profiles`, byte parity per profile (`test_profiles.py`) |
 | JS macro parity | run by `test_macros.py` through `node tests/js/check_macros.mjs` | skipped when Node is missing |
-| UI smoke | `python scripts/ui_smoke.py` | headless Edge or Chrome over CDP: first preview, macros.js vs fixture in the browser, two simple controls, "see in advanced", search, help popover, an advanced slider, mesh switch, Shift + drag light, preset save, export, no horizontal scroll at 1280 px, language switch |
+| UI smoke | `python scripts/ui_smoke.py` | headless Edge or Chrome over CDP: first preview, macros.js vs fixture in the browser, two simple controls, "see in advanced", search, help popover, an advanced slider, mesh switch, Shift + drag light, preset save, export, an engine profile (file list, locked convention, export), no horizontal scroll at 1280 px, language switch |
 | Screenshots | `python scripts/app_screenshots.py` | refreshes the UI captures (Driver2Driving `Captures/pbrgen/ui_v2/`) |
-| Validation sheets | `scripts/validate_step1.py`, `validate_step2.py`, `foam_compare.py`, `foam_variants.py` | visual comparison sheets in `out/` |
+| Validation sheets | `scripts/validate_step1.py`, `validate_step2.py`, `foam_compare.py`, `foam_variants.py`, `validate_round3_profiles.py` (rock photo through every export profile, one sheet per profile from the files on disk) | visual comparison sheets in `out/` |
 
 The scripts that read Driver2Driving sample textures use `PBRGEN_D2D_ROOT` (default: sibling checkout
 `../Driver2Driving/Driver2Driving`). The pytest suite needs no external files.

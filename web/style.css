@@ -165,6 +165,9 @@ details.group > summary .link { margin-left: auto; font-weight: 400; }
 /* Export step */
 .map-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; margin: 3px 0 6px; font-size: 12px; }
 .map-checks label { display: flex; align-items: center; gap: 5px; }
+.profile-desc { margin: -2px 0 6px; }
+.planned-files { margin: 3px 0 8px; padding-left: 16px; font-family: ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere; }
 details.sub { margin-top: 6px; }
 details.sub > summary { cursor: pointer; color: #c0c5cc; font-size: 12px; padding: 3px 0; }
 

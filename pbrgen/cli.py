@@ -1,7 +1,7 @@
 """Command line interface.
 
     pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
-                    [--kind height|photo|normal] [--size N] [--sheet]
+                    [--kind height|photo|normal] [--size N] [--profile PROFILE] [--sheet]
     pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
     pbrgen params [--json] [--lang en|pt]
     pbrgen macros
@@ -27,6 +27,7 @@ from dataclasses import fields
 
 from . import __version__, macros as macro_lib, pipeline
 from .params import Params, describe, strip_meta
+from .profiles import PROFILE_KEYS
 from .sheet import contact_sheet
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -150,6 +151,8 @@ def _common_overrides(args):
         overrides["input_kind"] = args.kind
     if args.size is not None:
         overrides["resize"] = args.size
+    if args.profile:
+        overrides["export_profile"] = args.profile
     return overrides
 
 
@@ -289,6 +292,8 @@ def _add_run_options(parser):
                         help="apply a simple-mode macro (see `pbrgen macros`); repeatable")
     parser.add_argument("--kind", choices=("height", "photo", "normal"), help="shortcut for --set input_kind=...")
     parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
+    parser.add_argument("--profile", choices=PROFILE_KEYS,
+                        help="export profile (engine file set), shortcut for --set export_profile=...")
     parser.add_argument("--sheet", action="store_true", help="also write a labelled contact sheet")
 
 

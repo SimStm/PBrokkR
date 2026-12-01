@@ -312,6 +312,24 @@ def main():
         check("export writes the maps", expected <= set(files) and f"{info['stem']}_params.json" in files,
               f"{len(files)} files in {export_dir}")
 
+        # 6b. Engine profile: the select lists the engine's files, locks the convention, and the export writes them.
+        page.eval("(() => { const s = document.getElementById('export-profile'); s.value = 'unreal'; "
+                  "s.dispatchEvent(new Event('change')); })()")
+        page.wait("document.getElementById('export-files').textContent.includes('_ORM.png')", 60, "profile files")
+        listed = page.eval("[...document.getElementById('export-files').children].map(li => li.textContent)")
+        locked = page.eval("document.getElementById('export-convention').disabled && "
+                           "document.getElementById('export-convention').value === 'directx'")
+        page.eval("document.getElementById('export').click()")
+        stem = info["stem"]
+        page.wait(f"document.getElementById('export-result').textContent.includes('T_{stem}_ORM.png')", 120,
+                  "profile export")
+        files = sorted(os.listdir(export_dir))
+        engine_files = {f"T_{stem}_{s}.png" for s in ("BC", "N", "ORM", "H")} | {f"{stem}_IMPORT_NOTES.md"}
+        check("engine profile lists, locks and exports its files",
+              locked and engine_files <= set(files) and f"T_{stem}_ORM.png" in listed, f"listed {listed}")
+        page.eval("(() => { const s = document.getElementById('export-profile'); s.value = 'standalone'; "
+                  "s.dispatchEvent(new Event('change')); })()")
+
         # 13. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
         page.eval("new Promise(r => setTimeout(r, 300))")

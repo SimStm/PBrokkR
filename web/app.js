@@ -20,6 +20,7 @@ const clone = (value) => structuredClone(value);
 
 const state = {
   schema: {},
+  profiles: {},       // /api/profiles: export profiles with pt/en labels and summaries
   defaults: {},
   base: {},           // defaults + preset
   presetName: "default",
@@ -340,10 +341,45 @@ function buildExportMaps() {
   }
 }
 
+// Export profiles (pbrgen/profiles.py): the select, its one-line summary, and the files the export will write.
+function buildProfiles() {
+  const select = $("export-profile");
+  const lang = language();
+  select.replaceChildren(...Object.entries(state.profiles).map(([key, info]) =>
+    new Option(lang === "pt" ? info.label_pt : info.label_en, key)));
+  if (state.params.export_profile) select.value = state.params.export_profile;
+}
+
+function renderPlannedFiles() {
+  const files = state.lastResult ? state.lastResult.files : null;
+  const list = $("export-files");
+  list.replaceChildren();
+  if (!files) {
+    const item = document.createElement("li");
+    item.textContent = t("export.filesPending");
+    list.append(item);
+    return;
+  }
+  for (const name of files) {
+    const item = document.createElement("li");
+    item.textContent = name;
+    list.append(item);
+  }
+}
+
 function refreshExportStep() {
   const p = state.params;
-  $("export-convention").value = p.normal_convention;
-  for (const box of $("export-maps").querySelectorAll("input")) box.checked = Boolean(p[box.dataset.key]);
+  const profile = state.profiles[p.export_profile];
+  const engine = p.export_profile !== "standalone";
+  $("export-profile").value = p.export_profile;
+  $("export-profile-desc").textContent = profile ? (language() === "pt" ? profile.summary_pt : profile.summary_en) : "";
+  $("export-by-profile").hidden = !engine;
+  $("export-convention").value = engine && profile.normal_convention ? profile.normal_convention : p.normal_convention;
+  for (const id of ["export-convention", "export-bits"]) $(id).disabled = engine;
+  for (const box of $("export-maps").querySelectorAll("input")) {
+    box.checked = Boolean(p[box.dataset.key]);
+    box.disabled = engine;
+  }
   const size = $("export-size");
   if (![...size.options].some((o) => Number(o.value) === p.resize)) size.add(new Option(`${p.resize} px`, p.resize));
   size.value = String(p.resize);
@@ -438,6 +474,7 @@ async function run() {
     state.lastResult = result;
     await viewer.setMaps(result.maps);
     renderWarnings(result.warnings);
+    renderPlannedFiles();
     renderThumbs();
     renderStats();
   } catch (error) {
@@ -552,8 +589,10 @@ function setLang(lang) {
     applyFilter();
     buildMacros();
     buildExportMaps();
+    buildProfiles();
     recompute();
     renderFileInfo();
+    renderPlannedFiles();
     renderThumbs();
     renderStats();
     renderExportLog();
@@ -628,6 +667,7 @@ function bindInputs() {
   $("macro-filter-clear").addEventListener("click", () => { state.macroFilter = null; applyFilter(); });
   $("reset-all").addEventListener("click", resetAll);
 
+  $("export-profile").addEventListener("change", (e) => setOverride("export_profile", e.target.value));
   $("export-convention").addEventListener("change", (e) => setOverride("normal_convention", e.target.value));
   $("export-size").addEventListener("change", (e) => setOverride("resize", Number(e.target.value)));
   $("export-bits").addEventListener("change", (e) => setOverride("height_bits", Number(e.target.value)));
@@ -664,7 +704,7 @@ function bindInputs() {
 window.pbrgen = { state, viewer, done: 0, applyMacros, effectiveParams, MACROS, get advanced() { return advanced; } };
 
 // URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name>, ?mode=simple|advanced,
-// ?lang=pt|en, ?m_<macro>=<value> sets a macro, ?q=<search>, ?help=<param> opens its help, ?panel=mesh|light|display,
+// ?lang=pt|en, ?profile=<export profile>, ?m_<macro>=<value> sets a macro, ?q=<search>, ?help=<param> opens its help, ?panel=mesh|light|display,
 // ?mesh=sphere&tiling=2&az=150&el=20&displace=0.08 set the viewer.
 async function init() {
   const query = new URLSearchParams(window.location.search);
@@ -674,6 +714,9 @@ async function init() {
   }
   applyI18n();
   state.schema = await api("/api/params");
+  state.profiles = await api("/api/profiles");
+  buildProfiles();
+  renderPlannedFiles();
   state.defaults = Object.fromEntries(Object.entries(state.schema).map(([key, info]) => [key, clone(info.default)]));
   state.base = clone(state.defaults);
   advanced = new AdvancedPanel($("groups"), state.schema, {
@@ -699,6 +742,7 @@ async function init() {
     if (raw === null) continue;
     state.macros[macro.name] = macro.type === "bool" ? ["1", "true", "on"].includes(raw) : Number(raw);
   }
+  if (query.get("profile") && query.get("profile") in state.profiles) state.overrides.export_profile = query.get("profile");
   recompute();
   await refreshPresets(preset || "default");
   for (const [id, key] of [["mesh", "mesh"], ["tiling", "tiling"], ["light-azimuth", "az"], ["light-elevation", "el"],

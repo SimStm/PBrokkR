@@ -19,7 +19,9 @@ tags: [product, web, ui]
    (photo only), seamless, invert; each shows the maps it affects and "see in advanced") or **Advanced** mode
    (all parameters by group, help popover, search in both languages, groups hidden when they do not apply to
    the input kind, changed values highlighted, reset per parameter / group / all).
-3. **Export**: normal convention, maps to write, size, height bits, prefix, save as preset, equivalent CLI.
+3. **Export**: engine / target (`export_profile`, options and pt / en summaries from `/api/profiles`), normal
+   convention, maps to write, size, height bits, prefix, the files the export will write (`files` of the last
+   `/api/run`), save as preset, equivalent CLI. An engine profile locks convention, maps and height bits.
 
 ## Viewer
 
@@ -33,7 +35,7 @@ and an "Apply suggestion" button that sets the suggested parameters as overrides
 
 ## URL state
 
-`?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&m_<macro>=<v>&help=<param>&q=<search>`
+`?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&profile=<export profile>&m_<macro>=<v>&help=<param>&q=<search>`
 `&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30`.
 
 ## Layout

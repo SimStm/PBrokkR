@@ -9,6 +9,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Engine export profiles (`export_profile`, CLI `--profile`, "Engine / destino" in the app's Export step):
+  `unity_urp`, `unity_hdrp`, `unreal` and `godot` write the engine's file set (names, MaskMap /
+  MetallicSmoothness / ORM packing, normal convention, 16-bit height) with `<prefix>_IMPORT_NOTES.md`;
+  `standalone` stays the default. `pbrgen/profiles.py` is the single source; `GET /api/profiles` and the planned
+  file list of `/api/run` feed the UI.
+  OKF: [`knowledge/changes/2026-12-01/engine-export-profiles/`](knowledge/changes/2026-12-01/engine-export-profiles/README.md)
 - 16-bit RGB / RGBA / grey + alpha PNG inputs keep their precision (`pbrgen/png16.py`; Pillow truncated them to 8
   bits). An 8-bit height whose normals or slopes are derived now warns (CLI stderr, API `warnings`, app badge) and
   suggests the new `height_dequantize_blur`. Every export writes `<prefix>_manifest.json` (channels, bit depth,

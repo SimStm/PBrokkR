@@ -43,6 +43,8 @@ pbrgen/              core library + front ends
   png16.py           16-bit RGB(A) / grey + alpha PNG decoder and 16-bit PNG writer (Pillow truncates these)
   diagnostics.py     input warnings (8-bit height whose slopes are derived)
   manifest.py        <prefix>_manifest.json and the "$output" notes of <prefix>_params.json
+  profiles.py        engine export profiles (standalone, unity_urp, unity_hdrp, unreal, godot): files, packing,
+                     normal convention, import notes; the export layer of write_outputs
   filters.py         wrap-around (FFT) blurs, high-pass, levels, normalise
   seamless.py        offset_blend, histogram_preserving, periodic, mirror
   height_from_photo.py  photo -> height (de-light + DoG bands + crevices); normal -> height (Frankot-Chellappa)

@@ -46,7 +46,8 @@ serialises runs.
 | `POST /api/presets/<name>[?overwrite=1]` | save a preset (refuses to overwrite without the flag) |
 | `POST /api/upload` | raw bytes + `X-Filename` -> id, size, channels, `guess_kind` |
 | `GET /api/uploads/<id>` | info of an earlier upload of this server session |
-| `POST /api/run` | preview at `preview_size` -> maps as PNG data URLs, timings, seam metrics, input `warnings` |
+| `GET /api/profiles` | `profiles.describe()`: export profiles with pt / en labels and summaries |
+| `POST /api/run` | preview at `preview_size` -> maps as PNG data URLs, timings, seam metrics, input `warnings`, `files` (`pipeline.planned_files`) |
 | `POST /api/export` | full resolution into `out/app/exports/<prefix>/` via `pipeline.export` (maps, manifest, params JSON), input `warnings` |
 
 Static files come from `web/`. three.js r170 is vendored in `web/vendor/three/` (MIT, LICENSE kept) so the app

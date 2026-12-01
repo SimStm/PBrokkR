@@ -198,6 +198,14 @@ HELP = {
                "1 = detail everywhere."),
     "pack_a": ("Fonte do A (smoothness numa mask map do Unity).", "1-roughness = smoothness do Unity.",
                "1-roughness = Unity smoothness."),
+    "export_profile": ("Arquivos a gravar (pbrgen/profiles.py): standalone = os mapas soltos escolhidos aqui; "
+                       "unity_urp, unity_hdrp, unreal, godot = o conjunto de material daquela engine, com o "
+                       "empacotamento de canais, a convenção do normal, a altura de 16 bits, um manifesto e notas de "
+                       "importação.",
+                       "Vai direto para uma engine? Escolha-a: os nomes, canais e o verde do normal saem certos e o "
+                       "<prefixo>_IMPORT_NOTES.md diz como importar.",
+                       "Going straight into an engine? Pick it: names, channels and the normal's green come out "
+                       "right, and <prefix>_IMPORT_NOTES.md says how to import."),
 }
 
 # Which output maps a parameter changes (UI chips). Names match pipeline map names, plus "files".
@@ -211,5 +219,5 @@ AFFECTS_BY_GROUP = {
 AFFECTS = {
     "reference_size": HEIGHT_CHAIN, "resize": HEIGHT_CHAIN + ("albedo",), "output_prefix": ("files",),
     "albedo_enabled": ("albedo",), "height_bits": ("height",), "smoothness_enabled": ("smoothness",),
-    "normal_convention": ("normal",), "normal_suffix_convention": ("files",),
+    "normal_convention": ("normal",), "normal_suffix_convention": ("files",), "export_profile": ("files",),
 }

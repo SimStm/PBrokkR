@@ -97,6 +97,7 @@ export const STRINGS = {
     "group.Roughness": "Roughness",
     "group.Mask": "Máscara",
     "group.Pack": "Empacotamento",
+    "group.Export": "Exportação",
     "group.Other": "Outros",
 
     "map.albedo": "Albedo",
@@ -111,6 +112,10 @@ export const STRINGS = {
     "map.packed": "Mask map",
     "map.files": "Arquivos",
 
+    "export.profile": "Engine / destino",
+    "export.byProfile": "Convenção do normal, mapas e bits da altura são definidos pelo perfil da engine.",
+    "export.files": "Arquivos que serão gravados",
+    "export.filesPending": "carregue uma imagem para ver a lista",
     "export.convention": "Convenção do normal",
     "export.opengl": "OpenGL (Unity, Blender)",
     "export.directx": "DirectX (Unreal)",
@@ -267,6 +272,7 @@ export const STRINGS = {
     "group.Roughness": "Roughness",
     "group.Mask": "Mask",
     "group.Pack": "Channel packing",
+    "group.Export": "Export",
     "group.Other": "Other",
 
     "map.albedo": "Albedo",
@@ -281,6 +287,10 @@ export const STRINGS = {
     "map.packed": "Mask map",
     "map.files": "Files",
 
+    "export.profile": "Engine / target",
+    "export.byProfile": "Normal convention, maps and height bits are set by the engine profile.",
+    "export.files": "Files to be written",
+    "export.filesPending": "load an image to see the list",
     "export.convention": "Normal convention",
     "export.opengl": "OpenGL (Unity, Blender)",
     "export.directx": "DirectX (Unreal)",

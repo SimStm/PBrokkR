@@ -26,9 +26,11 @@ def quantization(gray):
 
 
 def slope_maps_requested(params):
-    """True when a map that differentiates the height (normal, curvature, cavity, roughness) is written."""
-    return any((params.normal_enabled, params.curvature_enabled, params.cavity_enabled, params.roughness_enabled,
-                params.smoothness_enabled, params.pack_enabled and "rough" in "".join(params.pack_spec().values())))
+    """True when a map that differentiates the height (normal, curvature, cavity, roughness) is written. Every
+    engine export profile writes a normal."""
+    return any((params.export_profile != "standalone", params.normal_enabled, params.curvature_enabled,
+                params.cavity_enabled, params.roughness_enabled, params.smoothness_enabled,
+                params.pack_enabled and "rough" in "".join(params.pack_spec().values())))
 
 
 def suggested_dequantize_blur(params, source_side, spacing_px):

@@ -12,4 +12,9 @@ tags: [agents, rules, unity, normal-map]
   (`1-roughness`), suffix `MaskMap`.
 - Do keep `height_bits = 16` by default (8 bits terrace smooth slopes).
 - Do flip DirectX maps only for display in the viewer, and say so in the UI.
+- Do let an engine export profile (`pbrgen/profiles.py`) set its engine's convention at export time (Unreal:
+  DirectX; Unity, Godot: OpenGL) by flipping green in the export layer; the pipeline's maps stay in
+  `normal_convention`. The standalone profile keeps these defaults untouched.
+- Do state the convention in every export: `<prefix>_manifest.json` and the `"$output"` block of
+  `<prefix>_params.json`.
 - Do not change these defaults without the owner's agreement: existing Unity materials depend on them.

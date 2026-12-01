@@ -28,6 +28,7 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - [Presets](#presets)
 - [Parameters](#parameters)
 - [Outputs and naming](#outputs-and-naming)
+- [Engine export profiles](#engine-export-profiles)
 - [Using the maps in Unity](#using-the-maps-in-unity)
 - [Python API](#python-api)
 - [Architecture](#architecture)
@@ -47,9 +48,12 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Resolution independent**: pixel sizes and normal strength are defined at 1024 px and scale with the image, so a
   preset looks the same at 512 and at 4096.
 - **Local web app** (no internet needed): step-by-step input / adjust / export, Portuguese (default) and English,
-  simple mode with eight plain controls, advanced mode with all 65 parameters and bilingual help, live three.js
+  simple mode with eight plain controls, advanced mode with all 68 parameters and bilingual help, live three.js
   preview on a plane, sphere, cube or cylinder with tiling, displacement and movable light, URL that keeps the state,
   "Copy CLI" for the equivalent command.
+- **Engine export profiles**: Unity 6 URP and HDRP Lit, Unreal Engine 5 and Godot 4 file sets with the engine's
+  names, channel packing (MaskMap, MetallicSmoothness, ORM), normal convention and 16-bit height, plus a manifest
+  and import notes.
 - **Same bytes everywhere**: the web export and `pbrgen generate` with the same parameters write identical files.
 - **Reproducible runs**: `<prefix>_params.json` next to every output is itself a preset.
 
@@ -101,8 +105,10 @@ The left panel goes step by step:
    height map (grey, light = high) and normal map (purple/blue). The app preselects its guess (marked "detected"); a
    click changes it. "Starting point" loads a preset.
 2. **Adjust**, in simple or advanced mode (see [below](#simple-and-advanced-modes-macros)).
-3. **Export**: normal convention (OpenGL for Unity), which maps to write, size, height bit depth, file prefix, save as
-   preset, and the equivalent CLI command.
+3. **Export**: engine / target (standalone loose maps, or the Unity URP, Unity HDRP, Unreal or Godot file set,
+   with a one-line explanation), normal convention (OpenGL for Unity), which maps to write, size, height bit
+   depth, file prefix, the list of files the export will write, save as preset, and the equivalent CLI command.
+   An engine profile sets the convention, the maps and the height bits itself, so those controls lock.
 
 The viewport toolbar has three collapsible groups:
 
@@ -121,7 +127,7 @@ change only redoes the derived maps. **Export** writes the maps and `<prefix>_pa
 The URL keeps the state, so a view can be bookmarked or shared on the same machine:
 
 ```
-?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&m_relief_depth=1.4
+?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&profile=unity_urp&m_relief_depth=1.4
 &help=normal_strength&q=<search>&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30
 ```
 
@@ -221,7 +227,7 @@ highlighted; reset per parameter, per group or everything.
 
 ```
 pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
-                [--kind height|photo|normal] [--size N] [--sheet]
+                [--kind height|photo|normal] [--size N] [--profile PROFILE] [--sheet]
 pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
 pbrgen params [--json] [--lang en|pt]
 pbrgen macros
@@ -241,7 +247,9 @@ pbrgen serve [--port 8765] [--open]
 - `PRESET` is a path to a JSON file or the name of one in `presets/` (`photo_rock` = `presets/photo_rock.json`).
 - `--set KEY=VALUE`: any parameter; booleans as `true/false`, `on/off`, `yes/no` or `1/0`, lists as comma-separated
   numbers.
-- `--kind` is a shortcut for `--set input_kind=...`, `--size` for `--set resize=...`.
+- `--kind` is a shortcut for `--set input_kind=...`, `--size` for `--set resize=...`, `--profile` for
+  `--set export_profile=...` (`standalone`, `unity_urp`, `unity_hdrp`, `unreal`, `godot`; see
+  [Engine export profiles](#engine-export-profiles)).
 - **Order**: defaults, then the preset, then `--set`, then `--macro`, then `--set` again. An explicit `--set` always
   wins over a macro, and the macros see the final input kind.
 - **Exit codes**: 0 success, 1 a run failed, 2 bad usage (unknown key, bad value, missing input or preset).
@@ -262,7 +270,7 @@ error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-67 parameters in 12 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+68 parameters in 13 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
@@ -279,6 +287,7 @@ same text, from the same source.
 | Roughness | `roughness_enabled`, `roughness_min`, `roughness_max`, `roughness_cavity_weight`, `roughness_curvature_weight`, `roughness_height_weight`, `roughness_contrast`, `smoothness_enabled` |
 | Mask | `mask_enabled`, `mask_coverage`, `mask_softness` |
 | Pack | `metallic`, `pack_enabled`, `pack_suffix`, `pack_r`, `pack_g`, `pack_b`, `pack_a` |
+| Export | `export_profile` |
 
 - Sizes in pixels (radii, blurs) and the normal strength are defined at `reference_size` (1024) pixels across and
   scale with the image. That is also why the 512 px preview looks like the full export (finer detail aside).
@@ -321,8 +330,72 @@ Plus:
 `output_prefix` empty or `Texture` uses the input file name. With `normal_suffix_convention` the normal is
 `<prefix>_Normal_GL.png` or `<prefix>_Normal_DX.png`, so a folder shared by several engines says which green it has.
 
+## Engine export profiles
+
+`export_profile` (`--profile` on the CLI, "Engine / target" in the app's Export step) picks which files an export
+writes. The pipeline is the same for every profile; only the export layer (`pbrgen/profiles.py`, the one source for
+the CLI, the server and the UI) differs. `standalone` (the default) is the loose maps described above. The engine
+profiles always write their whole set, whatever the per-map switches, `normal_convention`, `height_bits` and `pack_*`
+say: the normal gets the engine's convention (pbrgen flips the green channel when it differs from
+`normal_convention`), the height is 16-bit, and AO, roughness and metallic (`metallic`) are packed the engine's
+way. The base colour is the seamless photo, so it is written for photo inputs only.
+
+Every profile also writes `<prefix>_manifest.json` and `<prefix>_IMPORT_NOTES.md`: the exact import settings for
+that engine (sRGB on/off, texture type, compression, material slot) and the material setup. The notes file carries
+the prefix so a `batch` into one folder does not overwrite it.
+
+**Unity 6 URP (Lit)** (`--profile unity_urp`), normal opengl:
+
+| Map | File | Channels | Colour space | Bits | Import |
+| --- | --- | --- | --- | --- | --- |
+| base_color | `<name>_BaseMap.png` | RGB | sRGB | 8 | Default; sRGB on; High Quality (BC7) |
+| normal | `<name>_Normal.png` | RGB | linear | 8 | Normal map; n/a (Normal map type); High Quality (BC5) |
+| metallic_smoothness | `<name>_MetallicSmoothness.png` | R metallic, G 0, B 0, A 1-roughness | linear | 8 | Default; sRGB off; High Quality (BC7), Alpha Source = Input Texture Alpha |
+| occlusion | `<name>_Occlusion.png` | gray (URP Lit reads G) | linear | 8 | Default; sRGB off; Normal Quality (BC1); not Single Channel (URP Lit reads G, which an R8 format leaves at 0) |
+| height | `<name>_Height.png` | gray (URP Lit reads G) | linear | 16 | Default; sRGB off; None; keep an RGB(A) format (URP Lit's parallax reads G: R16 / Single Channel leave it at 0) |
+
+**Unity 6 HDRP (Lit)** (`--profile unity_hdrp`), normal opengl:
+
+| Map | File | Channels | Colour space | Bits | Import |
+| --- | --- | --- | --- | --- | --- |
+| base_color | `<name>_BaseColor.png` | RGB | sRGB | 8 | Default; sRGB on; High Quality (BC7) |
+| normal | `<name>_Normal.png` | RGB | linear | 8 | Normal map; n/a (Normal map type); High Quality (BC5) |
+| mask_map | `<name>_MaskMap.png` | R metallic, G ao, B 1, A 1-roughness | linear | 8 | Default; sRGB off; High Quality (BC7) |
+| height | `<name>_Height.png` | gray | linear | 16 | Default; sRGB off; None, Format R16 (keeps the 16 bits) |
+
+**Unreal Engine 5** (`--profile unreal`), normal directx:
+
+| Map | File | Channels | Colour space | Bits | Import |
+| --- | --- | --- | --- | --- | --- |
+| base_color | `T_<name>_BC.png` | RGB | sRGB | 8 | Texture (Compression Default); sRGB on; Default (DXT1/5, BC1/3) or BC7 |
+| normal | `T_<name>_N.png` | RGB | linear | 8 | Normal map; sRGB off; Normalmap (BC5); Flip Green Channel off (the file is already DirectX) |
+| orm | `T_<name>_ORM.png` | R ao, G roughness, B metallic | linear | 8 | Texture (Compression Masks); sRGB off; Masks (no sRGB) |
+| height | `T_<name>_H.png` | gray | linear | 16 | Texture (Compression Grayscale); sRGB off; Grayscale (G8/16: a 16-bit source stays G16); or HDR / Single Float for full range |
+
+**Godot 4 (ORMMaterial3D)** (`--profile godot`), normal opengl:
+
+| Map | File | Channels | Colour space | Bits | Import |
+| --- | --- | --- | --- | --- | --- |
+| base_color | `<name>_albedo.png` | RGB | sRGB | 8 | Texture2D; by usage (the albedo slot reads sRGB); VRAM Compressed |
+| normal | `<name>_normal.png` | RGB | linear | 8 | Texture2D, Normal Map = Enable; by usage (linear); VRAM Compressed (RGTC / BC5 for normal maps) |
+| orm | `<name>_orm.png` | R ao, G roughness, B metallic | linear | 8 | Texture2D; by usage (linear); VRAM Compressed |
+| height | `<name>_height.png` | gray | linear | 16 | Texture2D; by usage (linear); Lossless (no VRAM compression for heights) |
+
+Engine notes:
+
+- **Unity URP**: URP Lit reads the occlusion from G and the parallax height from G, so keep both in an RGB(A)
+  format (Default texture type, not Single Channel / R16, which leave G at 0). The 16-bit height keeps full
+  precision for terrain, tessellation or a custom shader reading `.r` from Format R16.
+- **Unreal**: `T_` is added to the name unless it already starts with it. Whether the Grayscale compression keeps
+  G16 for a 16-bit source is pbrgen's best knowledge of UE5: check the Format after import.
+- **Godot 4** reads white as high (`heightmap_flip_texture` off; on turns a Godot 3 depth map around), and its PNG
+  importer converts 16-bit PNGs to 8 bits per channel, so the parallax sees an 8-bit height; use EXR for full
+  precision (pbrgen does not write EXR).
+
 ## Using the maps in Unity
 
+- **Shortcut**: `--profile unity_urp` or `--profile unity_hdrp` writes the Lit set with its import notes (see
+  [Engine export profiles](#engine-export-profiles)). The notes below are for the standalone maps.
 - **Normals: OpenGL, not DirectX.** Unity, Blender and three.js use the OpenGL convention: green points up the
   texture (+Y). This is the default (`normal_convention = opengl`). Use `directx` only for engines that expect green
   down (Unreal, 3ds Max). Importing a DirectX map into Unity inverts the relief: bumps look carved in. Import
@@ -363,7 +436,11 @@ pbrgen/
   seamless.py          offset_blend, histogram_preserving, periodic, mirror
   height_from_photo.py photo -> height; normal -> height (Frankot-Chellappa)
   derive.py            height -> normal, AO, curvature, cavity, roughness, mask, channel packing
-  pipeline.py          run_array / run / write_outputs, per-image stage cache
+  pipeline.py          run_array / run / write_outputs / export, per-image stage cache
+  profiles.py          engine export profiles: files, packing, normal convention, import notes
+  manifest.py          <prefix>_manifest.json, "$output" notes of <prefix>_params.json
+  png16.py             16-bit colour PNG reader / 16-bit PNG writer
+  diagnostics.py       input warnings (8-bit heights)
   params.py            parameter schema (one flat dataclass), groups, ranges, validation, describe()
   param_help.py        Portuguese help, tips in both languages, affected maps
   macros.py            simple-mode macros (mirrored by web/macros.js)
@@ -387,12 +464,13 @@ Web API (all local):
 | Route | Does |
 | --- | --- |
 | `GET /api/params` | schema and help of every parameter |
+| `GET /api/profiles` | export profiles: pt / en labels and summaries, fixed normal convention, files |
 | `GET /api/presets`, `GET /api/presets/<name>` | list / read presets |
 | `POST /api/presets/<name>[?overwrite=1]` | save a preset |
 | `POST /api/upload` | raw image bytes + `X-Filename` -> id, size, channels, guessed kind |
 | `GET /api/uploads/<id>` | info of an earlier upload in this server session |
-| `POST /api/run` | preview maps as PNG data URLs, timings, seam metrics |
-| `POST /api/export` | full resolution into `out/app/exports/<prefix>/` |
+| `POST /api/run` | preview maps as PNG data URLs, timings, seam metrics, input warnings, planned file names |
+| `POST /api/export` | full resolution into `out/app/exports/<prefix>/` (maps, manifest, import notes, params), warnings |
 
 More detail: [`knowledge/product/architecture.md`](knowledge/product/architecture.md) and
 [`knowledge/product/pipeline-and-maps.md`](knowledge/product/pipeline-and-maps.md).

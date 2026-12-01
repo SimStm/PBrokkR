@@ -7,6 +7,7 @@ export and `pbrgen generate` with the same parameters write the same bytes.
 API (JSON unless noted)
   GET  /api/params                  schema per parameter: default, doc, help_pt/en, tip_pt/en, affects, choices,
                                     type, group, range (params.describe)
+  GET  /api/profiles                export profiles: labels, summaries (pt/en), fixed normal convention, files
   GET  /api/presets                 {"presets": [names]}
   GET  /api/presets/<name>          the preset's parameters
   POST /api/presets/<name>[?overwrite=1]   body: parameters; refuses to overwrite without the flag
@@ -14,7 +15,7 @@ API (JSON unless noted)
                                     channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
   POST /api/run                     {upload_id, params, preview_size} -> {maps: {name: data URL}, timings, seam,
-                                    warnings, ...}
+                                    warnings, files (names the export would write), ...}
   POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths,
                                     warnings
 """
@@ -34,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 from PIL import Image
 
-from . import filters, io, pipeline
+from . import filters, io, pipeline, profiles
 from .params import Params, describe, strip_meta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -171,6 +172,7 @@ def run_preview(state, body):
         "encode_s": round(time.perf_counter() - encode_start, 4),
         "cached_stages": extras["cached_stages"],
         "warnings": extras["warnings"],
+        "files": pipeline.planned_files(maps, params),
         "seam": {name: _seam(array) for name, array in maps.items()},
         "params": params.to_dict(),
     }
@@ -265,6 +267,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path == "/api/params":
                 return self._send(200, describe())
+            if method == "GET" and path == "/api/profiles":
+                return self._send(200, profiles.describe())
             if method == "GET" and path == "/api/presets":
                 return self._send(200, list_presets(state))
             if path.startswith("/api/presets/"):
