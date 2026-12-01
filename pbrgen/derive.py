@@ -152,3 +152,38 @@ def pack_channels(maps, spec):
     shape = next(iter(maps.values())).shape[:2]
     channels = [np.clip(resolve_channel(maps, spec.get(c, "1"), shape), 0.0, 1.0) for c in "RGBA"]
     return np.stack(channels, axis=-1).astype(np.float32)
+
+
+def tone_map(height, luminance, scale=1.0, height_weight=0.55, band_weight=0.30, grain_weight=0.15, k=1.0 / 0.55):
+    """Band-limited brightness variation (the AWP foam mat detail G): the height's own shading (height minus a
+    40 px blur), the source's clump-scale variation (luminance minus a 24 px blur) and its fine grain (luminance
+    minus a 2 px blur, tanh of 0.8 z), each soft-normalised, mixed and soft-normalised again. Nothing larger than
+    about 40 px survives, so the tone never forms large blotches. Sizes are px at reference, times scale."""
+    detail = filters.soft_normalize(height - filters.gaussian_blur(height, 40.0 * scale), k)
+    band = filters.soft_normalize(luminance - filters.gaussian_blur(luminance, 24.0 * scale), k)
+    fine = luminance - filters.gaussian_blur(luminance, 2.0 * scale)
+    grain = np.tanh(fine / max(float(fine.std()), 1e-9) * 0.8)
+    mixed = height_weight * detail + band_weight * band + grain_weight * (grain * 0.5 + 0.5)
+    return filters.soft_normalize(mixed, k)
+
+
+def slopes(height, method="sobel", factor=1.0):
+    """(dH/dx, dH/dv) in height units per tile (x right, v up), times factor (height_range_m / tile_size_m turns
+    them into metres per metre)."""
+    dx, drow = gradients(height, method)
+    h, w = height.shape
+    return (dx * w * factor).astype(np.float32), (-drow * h * factor).astype(np.float32)
+
+
+def nice_ceiling(value):
+    """The value rounded up to two significant figures (an automatic slope_scale that reads well in a shader)."""
+    if value <= 0:
+        return 1.0
+    magnitude = 10.0 ** np.floor(np.log10(value) - 1.0)
+    return float(np.ceil(value / magnitude - 1e-9) * magnitude)
+
+
+def slope_map(slope_x, slope_v, scale):
+    """Signed slopes encoded 0.5 + 0.5 * slope / scale (clipped): R = dH/dx, G = dH/dv, B = 0."""
+    encode = lambda s: np.clip(0.5 + 0.5 * s / scale, 0.0, 1.0)
+    return np.stack([encode(slope_x), encode(slope_v), np.zeros_like(slope_x)], axis=-1).astype(np.float32)

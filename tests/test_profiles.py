@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from pbrgen import cli, io, pipeline, profiles  # noqa: E402
+from pbrgen import cli, exr, io, pipeline, profiles  # noqa: E402
 from pbrgen.params import Params, load_json  # noqa: E402
 from test_server import get_json, running_server  # noqa: E402
 
@@ -24,7 +24,7 @@ EXPECTED_FILES = {
                   "Rock_Height.png"],
     "unity_hdrp": ["Rock_BaseColor.png", "Rock_Normal.png", "Rock_MaskMap.png", "Rock_Height.png"],
     "unreal": ["T_Rock_BC.png", "T_Rock_N.png", "T_Rock_ORM.png", "T_Rock_H.png"],
-    "godot": ["Rock_albedo.png", "Rock_normal.png", "Rock_orm.png", "Rock_height.png"],
+    "godot": ["Rock_albedo.png", "Rock_normal.png", "Rock_orm.png", "Rock_height.exr"],
 }
 AO, ROUGH, METAL = 0.2, 0.6, 0.8
 
@@ -105,10 +105,13 @@ def test_manifest_records_colour_space_bits_and_import_settings(profile):
             if role != "base_color":
                 assert row["color_space"] == "linear", (profile, role)
             assert row["import"]["compression"] and row["import"]["material_slot"]
-        assert rows["height"]["bit_depth"] == 16
-        assert io.load_image(written["height"]).dtype == np.float32
-        from PIL import Image
-        assert Image.open(written["height"]).mode.startswith("I;16")  # 16-bit even though height_bits could be 8
+        if profile == "godot":  # Godot imports a 16-bit PNG as 8 bits: the height is a float EXR
+            assert rows["height"]["bit_depth"] == 32
+            assert np.allclose(exr.read_exr(written["height"]), constant_maps()["height"])
+        else:
+            assert rows["height"]["bit_depth"] == 16
+            from PIL import Image
+            assert Image.open(written["height"]).mode.startswith("I;16")  # 16-bit even if height_bits were 8
         assert rows["normal"]["normal_convention"] == profiles.output_convention(p)
 
 

@@ -16,7 +16,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from pbrgen import cli, io, pipeline, profiles  # noqa: E402
+from pbrgen import cli, exr, io, pipeline, profiles  # noqa: E402
 from pbrgen.sheet import contact_sheet, lit_preview  # noqa: E402
 
 D2D = os.environ.get("PBRGEN_D2D_ROOT", os.path.join(os.path.dirname(ROOT), "Driver2Driving", "Driver2Driving"))
@@ -32,8 +32,9 @@ def tiles_for(rows, out_dir):
     normal = ao = albedo = None
     convention = "opengl"
     for row in rows:
-        data = io.load_image(os.path.join(out_dir, row["file"]))
-        suffix = row["file"][:-4].split("_")[-1]
+        path = os.path.join(out_dir, row["file"])
+        data = exr.read_exr(path) if path.endswith(".exr") else io.load_image(path)
+        suffix = os.path.splitext(row["file"])[0].split("_")[-1] + (" EXR" if path.endswith(".exr") else "")
         tag = f"{row['bit_depth']}b {'sRGB' if row['color_space'] == 'sRGB' else 'lin'}"
         if isinstance(row["channels"], dict):  # a packed file: the RGB, then every channel with its source
             label = f"{suffix} RGB {tag}"

@@ -9,6 +9,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- New maps and physical scale: `tone` (band-limited albedo brightness variation, the AWP foam detail G),
+  `slope` (baked signed dH/dx, dH/dv, 16-bit, scale in the manifest) and `slope_pack_height` (16-bit RGBA),
+  `tile_size_m` / `height_range_m` (physical normal strength and slopes, shown in Simple mode), `pack_channels = rg`
+  (two-channel BC5 pack), `height_format = exr_float | exr_half` (one-channel OpenEXR, `pbrgen/exr.py`; the Godot
+  profile now writes its height as float EXR). 16-bit colour PNG writing in `io.save_png`.
+  OKF: [`knowledge/changes/2026-12-01/maps-and-physical-scale/`](knowledge/changes/2026-12-01/maps-and-physical-scale/README.md)
 - Photo to height with the AWP foam lessons: `seam_mode = periodic_blend` (Moisan + a narrow blend of the fine detail
   only) for raw heights, `periodic` documented and measured as the photo mode (no duplicated content), the
   "Make tileable" macro picks per input kind; `photo_flatten_mode` (plane / poly2 light-gradient fit),

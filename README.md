@@ -27,6 +27,7 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - [CLI reference](#cli-reference)
 - [Presets](#presets)
 - [Parameters](#parameters)
+- [New maps and physical scale](#new-maps-and-physical-scale)
 - [Outputs and naming](#outputs-and-naming)
 - [Engine export profiles](#engine-export-profiles)
 - [Using the maps in Unity](#using-the-maps-in-unity)
@@ -48,7 +49,7 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Resolution independent**: pixel sizes and normal strength are defined at 1024 px and scale with the image, so a
   preset looks the same at 512 and at 4096.
 - **Local web app** (no internet needed): step-by-step input / adjust / export, Portuguese (default) and English,
-  simple mode with eight plain controls, advanced mode with all 73 parameters and bilingual help, live three.js
+  simple mode with eight plain controls, advanced mode with all 84 parameters and bilingual help, live three.js
   preview on a plane, sphere, cube or cylinder with tiling, displacement and movable light, URL that keeps the state,
   "Copy CLI" for the equivalent command.
 - **Engine export profiles**: Unity 6 URP and HDRP Lit, Unreal Engine 5 and Godot 4 file sets with the engine's
@@ -286,7 +287,7 @@ error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-73 parameters in 13 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+84 parameters in 16 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
@@ -295,14 +296,17 @@ same text, from the same source.
 | Input | `input_kind`, `input_channel`, `input_normal_convention`, `albedo_enabled` |
 | Seam | `seam_mode`, `seam_target`, `seam_blend_width`, `seam_mask_softness`, `seam_detail_sigma`, `seam_detail_width` |
 | Photo | `photo_flatten_mode`, `photo_delight_sigma`, `photo_local_contrast_sigma`, `photo_local_contrast`, `photo_octaves`, `photo_base_sigma`, `photo_weight_micro`, `photo_weight_fine`, `photo_weight_medium`, `photo_weight_large`, `photo_crevice_strength`, `photo_crevice_radius` |
-| Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_bandpass_low_sigma`, `height_normalize`, `height_soft_k`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits` |
+| Height | `height_invert`, `height_highpass`, `height_blur`, `height_dequantize_blur`, `height_bandpass_low_sigma`, `height_normalize`, `height_soft_k`, `height_low_percentile`, `height_high_percentile`, `height_levels_low`, `height_levels_high`, `height_contrast`, `height_gamma`, `height_bits`, `height_format` |
+| Physical | `tile_size_m`, `height_range_m` |
 | Normal | `normal_enabled`, `normal_strength`, `normal_convention`, `normal_method`, `normal_suffix_convention` |
 | AO | `ao_enabled`, `ao_radii`, `ao_strength`, `ao_power` |
 | Curvature | `curvature_enabled`, `curvature_radii`, `curvature_strength` |
 | Cavity | `cavity_enabled`, `cavity_radius`, `cavity_strength` |
 | Roughness | `roughness_enabled`, `roughness_min`, `roughness_max`, `roughness_cavity_weight`, `roughness_curvature_weight`, `roughness_height_weight`, `roughness_contrast`, `smoothness_enabled` |
+| Tone | `tone_enabled`, `tone_height_weight`, `tone_band_weight`, `tone_grain_weight` |
+| Slope | `slope_enabled`, `slope_scale`, `slope_pack_height` |
 | Mask | `mask_enabled`, `mask_coverage`, `mask_softness` |
-| Pack | `metallic`, `pack_enabled`, `pack_suffix`, `pack_r`, `pack_g`, `pack_b`, `pack_a` |
+| Pack | `metallic`, `pack_enabled`, `pack_suffix`, `pack_channels`, `pack_r`, `pack_g`, `pack_b`, `pack_a` |
 | Export | `export_profile` |
 
 - Sizes in pixels (radii, blurs) and the normal strength are defined at `reference_size` (1024) pixels across and
@@ -318,6 +322,30 @@ same text, from the same source.
 The English doc of each parameter is in `pbrgen/params.py`; the Portuguese help, the tips in both languages and the
 maps each affects are in `pbrgen/param_help.py`.
 
+## New maps and physical scale
+
+The lessons of the AWP foam mat, as maps (`pbrgen/derive.py`, `pbrgen/exr.py`):
+
+- **Tone** (`tone_enabled`): brightness variation for the albedo (multiply it in), from the same source: the
+  height's own shading (height minus a 40 px blur), the source's clump-scale variation (luminance minus a 24 px blur)
+  and its fine grain (minus a 2 px blur), each tanh-normalised and mixed by `tone_height_weight`,
+  `tone_band_weight`, `tone_grain_weight`. Band-limited: nothing larger than about 40 px, so no blotches. Linear.
+  From the foam photo it correlates 0.996 with the tone of the AWP bake (`AWPFoamMatDetail` G).
+- **Slope** (`slope_enabled`): the baked slope, R = dH/dx and G = dH/dv (v up), signed, 16-bit, encoded
+  `0.5 + 0.5 * slope / slope_scale`. `slope_scale` 0 picks the largest slope rounded up to two figures; the value
+  used, the decode formula and the units are in the manifest. A shader should read this instead of taking screen
+  derivatives of a bilinear height (they draw facets and stair steps). `slope_pack_height` also writes a 16-bit RGBA
+  file with the height in B and A.
+- **Physical scale** (`tile_size_m`, `height_range_m`; "Tile size (m)" and "Max height (m)" in Simple mode): with
+  both set, the normal strength is derived (`height_range_m / tile_size_m * reference_size`) and `normal_strength`
+  is ignored, and slopes are in metres per metre. The same 5 cm of relief on a 1 m tile gives strength 51.2, on a
+  4 m tile 12.8. The manifest records both values and the derived strength.
+- **Two-channel pack** (`pack_channels = rg`): only R and G (B = 0, no alpha) for a BC5 texture, e.g.
+  `pack_r = ao`, `pack_g = tone` (the AWP detail texture). The manifest says BC5.
+- **EXR heights** (`height_format = exr_float` or `exr_half`): a one-channel (R) scanline OpenEXR with ZIP
+  compression, written with numpy + zlib. Godot imports a 16-bit PNG as 8 bits; an EXR keeps the float. The `godot`
+  profile always writes its height this way. Checked with ImageMagick (OpenEXR) reading the file back.
+
 ## Outputs and naming
 
 A run writes PNGs named `<prefix>_<Suffix>.png` into the output folder:
@@ -332,7 +360,10 @@ A run writes PNGs named `<prefix>_<Suffix>.png` into the output folder:
 | Roughness | `<prefix>_Roughness.png` | 8 | on |
 | Smoothness (`1 - roughness`) | `<prefix>_Smoothness.png` | 8 | off |
 | Threshold mask | `<prefix>_Mask.png` | 8 | off |
-| Packed RGBA | `<prefix>_MaskMap.png` (`pack_suffix`) | 8 RGBA | on |
+| Tone (albedo brightness variation) | `<prefix>_Tone.png` | 8 | off (`tone_enabled`) |
+| Slope (dH/dx, dH/dv, signed) | `<prefix>_Slope.png` | 16 RGB | off (`slope_enabled`) |
+| Slope + height | `<prefix>_SlopeHeight.png` | 16 RGBA | off (`slope_pack_height`) |
+| Packed RGBA, or RG for BC5 (`pack_channels`) | `<prefix>_MaskMap.png` (`pack_suffix`) | 8 RGBA / RGB | on |
 | Albedo (seamless colour) | `<prefix>_Albedo.png` | 8 RGB | photo input, `albedo_enabled` |
 
 Plus:
@@ -396,7 +427,7 @@ the prefix so a `batch` into one folder does not overwrite it.
 | base_color | `<name>_albedo.png` | RGB | sRGB | 8 | Texture2D; by usage (the albedo slot reads sRGB); VRAM Compressed |
 | normal | `<name>_normal.png` | RGB | linear | 8 | Texture2D, Normal Map = Enable; by usage (linear); VRAM Compressed (RGTC / BC5 for normal maps) |
 | orm | `<name>_orm.png` | R ao, G roughness, B metallic | linear | 8 | Texture2D; by usage (linear); VRAM Compressed |
-| height | `<name>_height.png` | gray | linear | 16 | Texture2D; by usage (linear); Lossless (no VRAM compression for heights) |
+| height | `<name>_height.exr` | R (one-channel EXR) | linear | 32 | Texture2D; by usage (linear); Lossless (no VRAM compression for heights); 32-bit float OpenEXR |
 
 Engine notes:
 
@@ -406,8 +437,8 @@ Engine notes:
 - **Unreal**: `T_` is added to the name unless it already starts with it. Whether the Grayscale compression keeps
   G16 for a 16-bit source is pbrgen's best knowledge of UE5: check the Format after import.
 - **Godot 4** reads white as high (`heightmap_flip_texture` off; on turns a Godot 3 depth map around), and its PNG
-  importer converts 16-bit PNGs to 8 bits per channel, so the parallax sees an 8-bit height; use EXR for full
-  precision (pbrgen does not write EXR).
+  importer converts 16-bit PNGs to 8 bits per channel, so the Godot profile writes the height as a 32-bit float
+  OpenEXR (channel R), which it imports at full precision.
 
 ## Using the maps in Unity
 
@@ -457,6 +488,7 @@ pbrgen/
   profiles.py          engine export profiles: files, packing, normal convention, import notes
   manifest.py          <prefix>_manifest.json, "$output" notes of <prefix>_params.json
   png16.py             16-bit colour PNG reader / 16-bit PNG writer
+  exr.py               one-channel OpenEXR writer / reader
   diagnostics.py       input warnings (8-bit heights)
   params.py            parameter schema (one flat dataclass), groups, ranges, validation, describe()
   param_help.py        Portuguese help, tips in both languages, affected maps
@@ -526,7 +558,8 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
   again.
 - One run at a time: a 2048 px export blocks the preview for about 5 s.
 - Preview and `resize` centre-crop to a square: rectangular inputs lose their sides.
-- Colour PNGs are written as 8-bit (a Pillow limit). Only the height is 16-bit.
+- Normal, packed and albedo PNGs are 8-bit; only the height (PNG16 or EXR) and the slope maps (16-bit RGB / RGBA)
+  have more precision. A `color_bits` option for the others is a roadmap item.
 - AO is a height-difference estimate, not ray-traced, and roughness is a simple mix of cavity and curvature: good
   starting points, not measured values.
 - The UI smoke test drives the main controls, not every one of them.

@@ -12,6 +12,8 @@ tags: [agents, rules, pipeline, tiling]
 - Do use only wrap-around operations: FFT convolutions in `pbrgen/filters.py` or `np.roll`. A tileable height
   must give tileable maps.
 - Do express pixel sizes at `reference_size` and scale them with `params.pixel_scale(width)`.
-- Do not derive a map from the input colour, except `albedo`, which is the (seamless) source itself.
+- Do not derive a map from the input colour, except `albedo` (the seamless source itself) and `tone`, which mixes
+  the height's shading with the band-passed luminance of the same seamless source (it falls back to the height
+  when the source does not tile, `seam_target = height`).
 - Do not clamp, pad or reflect at the borders.
 - See also: `knowledge/product/pipeline-and-maps.md`.

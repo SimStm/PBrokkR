@@ -74,8 +74,22 @@ warn: their height is a sum of blurred bands or an integral, without steps.
 | Mask | smooth threshold of the height at `mask_coverage` | off by default |
 | Packed | RGBA from sources: a map name, `normal.x`, a constant, `1-<map>`; default Unity mask map | `pack_*` |
 | Albedo | the (seamless) source colour | photo input with `albedo_enabled` |
+| Tone | `derive.tone_map`: tanh-normalised mix of height - blur(height, 40), lum - blur(lum, 24) and the grain lum - blur(lum, 2) (tanh 0.8 z), weights `tone_*_weight`; lum = luma of the seamless source (the height for normal inputs or `seam_target = height`) | off; also computed when a pack source names `tone` |
+| Slope | `derive.slopes` (the normal's gradient filter): dH/dx and dH/dv per tile (x right, v up), times `height_range_m / tile_size_m` when physical; encoded 0.5 + 0.5 s / scale, 16-bit RGB (B 0); `slope_pack_height` adds RGBA (B, A height) | off; scale `slope_scale` or the max rounded up to 2 figures (`derive.nice_ceiling`), in the manifest |
 
-Maps computed only as inputs (curvature / cavity / roughness for packing) are not written unless enabled.
+Maps computed only as inputs (curvature / cavity / roughness / tone for packing) are not written unless enabled.
+
+**Physical scale**: with `tile_size_m` and `height_range_m` both > 0, `Params.effective_normal_strength(width)` =
+`height_range_m / tile_size_m * (reference_size or width)` replaces `normal_strength` (so the normal is the true
+slope of the relief in metres per metre), and the slope maps are in metres per metre. The manifest's
+`physical_scale` block records the inputs and the derived strength.
+
+**Two-channel pack**: `pack_channels = rg` packs only `pack_r` and `pack_g` (`Params.pack_spec_full`: B = 0, no
+alpha), written as RGB for BC5.
+
+**Height file format**: `height_format = png` (PNG, `height_bits`), `exr_float` / `exr_half` (one-channel R
+scanline OpenEXR, ZIP: `pbrgen/exr.py`, verified with ImageMagick's OpenEXR reader; FFmpeg's EXR decoder does not
+read an R-only file). The `godot` profile always writes a float EXR.
 
 ## Outputs
 

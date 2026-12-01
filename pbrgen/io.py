@@ -81,8 +81,8 @@ def resize(image, size):
 def save_png(path, array, bits=8):
     """Saves a float [0, 1] array as PNG.
 
-    Grayscale (H, W) supports 8 or 16 bits (16-bit uses Pillow mode I;16). Colour (H, W, 3|4) is always 8-bit,
-    because Pillow cannot write 16-bit-per-channel colour PNGs.
+    Grayscale (H, W) supports 8 or 16 bits (16-bit uses Pillow mode I;16). Colour (H, W, 3|4) is 8-bit through
+    Pillow, or 16-bit through pbrgen/png16.py (Pillow cannot write 16-bit colour PNGs).
     """
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     data = np.clip(np.asarray(array, dtype=np.float64), 0.0, 1.0)
@@ -91,6 +91,9 @@ def save_png(path, array, bits=8):
             Image.fromarray((data * 65535.0 + 0.5).astype(np.uint16)).save(path)
         else:
             Image.fromarray((data * 255.0 + 0.5).astype(np.uint8), "L").save(path)
+        return
+    if bits == 16:
+        png16.write_png16(path, (data * 65535.0 + 0.5).astype(np.uint16))
         return
     mode = {3: "RGB", 4: "RGBA"}[data.shape[-1]]
     Image.fromarray((data * 255.0 + 0.5).astype(np.uint8), mode).save(path)

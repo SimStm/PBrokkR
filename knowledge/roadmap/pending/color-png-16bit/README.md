@@ -14,7 +14,8 @@ tags: [roadmap, color-png-16bit]
 Colour PNGs (normal, packed, albedo) are written as 8-bit because Pillow cannot write 16-bit RGB(A) PNGs; only the single-channel height is 16-bit.
 
 Since 2026-12-01 `pbrgen/png16.py` reads 16-bit colour PNGs at full precision and has a 16-bit PNG writer for 1 to
-4 channels (`write_png16`, used by the tests). Left to do: the `color_bits` parameter, its wiring in
+4 channels (`write_png16`), and `io.save_png(..., bits=16)` uses it for colour: the slope maps (round 3, step 4)
+are 16-bit RGB / RGBA. Left to do: the `color_bits` parameter, its wiring in
 `io.save_png` / `pipeline.write_outputs` and the manifest, and an import check in Unity.
 
 ## Proposal

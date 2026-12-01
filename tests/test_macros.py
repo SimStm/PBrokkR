@@ -19,7 +19,7 @@ from pbrgen.params import Params, describe  # noqa: E402
 
 FIXTURE = os.path.join(ROOT, "tests", "fixtures", "macro_cases.json")
 MAP_NAMES = {"height", "normal", "ao", "curvature", "cavity", "roughness", "smoothness", "mask", "packed", "albedo",
-             "files"}
+             "tone", "slope", "slope_height", "files"}
 
 
 def _cases():

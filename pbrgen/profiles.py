@@ -38,6 +38,7 @@ class FileSpec:
     compression: str
     slot: str            # material slot
     pack: dict = None    # channel sources for source = pack (pbrgen.derive.resolve_channel syntax)
+    extension: str = ".png"  # ".exr": one-channel float OpenEXR (pbrgen/exr.py)
 
 
 @dataclass(frozen=True)
@@ -148,9 +149,9 @@ PROFILES = {
     "godot": Profile(
         "godot", "Godot 4", "Godot 4 (ORMMaterial3D)", "Godot 4 (ORMMaterial3D)",
         "Godot 4 set: albedo, normal (OpenGL, Godot expects Y+), orm (R AO, G roughness, B metallic), height "
-        "(white = high).",
+        "(float EXR, white = high).",
         "Conjunto do Godot 4: albedo, normal (OpenGL, o Godot espera Y+), orm (R AO, G roughness, B metálico), "
-        "height (branco = alto).",
+        "height (EXR float, branco = alto).",
         normal_convention="opengl",
         files=(
             FileSpec("base_color", "_albedo", "albedo", "RGB", 8, "sRGB", "Texture2D",
@@ -160,15 +161,15 @@ PROFILES = {
             FileSpec("orm", "_orm", "pack", {"R": "ao", "G": "roughness", "B": "metallic"}, 8, "linear",
                      "Texture2D", "by usage (linear)", "VRAM Compressed", "ORM > Texture (ORMMaterial3D)",
                      pack={"R": "ao", "G": "roughness", "B": "metallic"}),
-            FileSpec("height", "_height", "height", "gray", 16, "linear", "Texture2D", "by usage (linear)",
-                     "Lossless (no VRAM compression for heights)", "Height > Texture (Flip Texture off)"),
+            FileSpec("height", "_height", "height", "R (one-channel EXR)", 32, "linear", "Texture2D",
+                     "by usage (linear)", "Lossless (no VRAM compression for heights); 32-bit float OpenEXR",
+                     "Height > Texture (Flip Texture off)", extension=".exr"),
         ),
         material=("ORMMaterial3D: Albedo > Texture = _albedo, ORM > Texture = _orm, Normal Map > Texture = _normal.",
                   "Height > Texture = _height with Height enabled and Flip Texture off: Godot 4 reads white as "
                   "high (heightmap_flip_texture turns a Godot 3 depth map, white = deep, around)."),
-        caveats=("Godot's PNG importer converts 16-bit PNGs to 8 bits per channel (drivers/png/"
-                 "png_driver_common.cpp), so the parallax sees an 8-bit height. For full precision convert the "
-                 "height to EXR (pbrgen does not write EXR).",),
+        caveats=("The height is a 32-bit float OpenEXR (channel R): Godot's PNG importer converts 16-bit PNGs to "
+                 "8 bits per channel (drivers/png/png_driver_common.cpp), its EXR importer keeps the float.",),
     ),
 }
 
@@ -208,13 +209,33 @@ def _normal_in(normal, source_convention, target_convention):
     return flipped
 
 
+_EXR = {"exr_float": ("float", 32), "exr_half": ("half", 16)}
+
+
 def _standalone(maps, params):
-    from .pipeline import output_suffix  # the standalone names stay defined next to OUTPUT_NAMES
+    from .pipeline import output_suffix, slope_fields  # the standalone names stay defined next to OUTPUT_NAMES
     out = []
+    slope_scale = None
     for name, array in maps.items():
-        file_name = f"{params.output_prefix}_{output_suffix(name, params)}.png"
-        bits = params.height_bits if name == "height" else 8
-        out.append((manifest.entry(name, file_name, array, bits, params), array))
+        extension, bits, extra = ".png", 8, {}
+        if name == "height" and params.height_format in _EXR:
+            extension, bits = ".exr", _EXR[params.height_format][1]
+            extra = {"format": f"OpenEXR {params.height_format[4:]}, channel R, ZIP"}
+        elif name == "height":
+            bits = params.height_bits
+        elif name in ("slope", "slope_height"):
+            bits = 16
+            if slope_scale is None:
+                slope_scale = slope_fields(maps["height"], params)[2]
+            extra = {"slope_scale": slope_scale, "decode": "slope = (value * 2 - 1) * slope_scale",
+                     "slope_units": "metres per metre" if params.physical() else "height units (0..1) per tile",
+                     "import": {"texture_type": "Default", "srgb": False,
+                                "compression": "None, 16 bits per channel (RGBA64 / RGBA16 UNorm): never 8-bit"}}
+        elif name == "packed" and params.pack_channels == "rg":
+            extra = {"import": {"texture_type": "Default", "srgb": False,
+                                "compression": "BC5 (two channels: R and G)"}}
+        file_name = f"{params.output_prefix}_{output_suffix(name, params)}{extension}"
+        out.append((manifest.entry(name, file_name, array, bits, params, extra=extra), array))
     return out
 
 
@@ -230,7 +251,7 @@ def outputs(maps, params, build=True):
     for spec in profile.files:
         if spec.source == "albedo" and "albedo" not in maps:
             continue
-        row = {"map": spec.role, "file": f"{name}{spec.suffix}.png", "channels": spec.channels,
+        row = {"map": spec.role, "file": f"{name}{spec.suffix}{spec.extension}", "channels": spec.channels,
                "bit_depth": spec.bits, "color_space": spec.color_space, "content": spec.slot,
                "import": {"texture_type": spec.texture_type, "srgb": spec.srgb, "compression": spec.compression,
                           "material_slot": spec.slot}}
@@ -290,7 +311,8 @@ def import_notes(params, rows):
     lines += ["", "## Material", ""] + [f"- {line}" for line in profile.material]
     lines += ["", "## Notes", "",
               "- sRGB on only for the base colour; every packed, normal, AO and height file is linear data.",
-              "- Heights are 16-bit greyscale: keep them uncompressed, in the format the height row gives."]
+              "- Heights are 16-bit greyscale PNG or float EXR: keep them uncompressed, in the format the height "
+              "row gives."]
     lines += [f"- {line}" for line in profile.caveats]
     return "\n".join(lines) + "\n"
 

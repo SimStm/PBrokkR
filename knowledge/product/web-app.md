@@ -16,7 +16,8 @@ tags: [product, web, ui]
 1. **Input**: drop or pick an image; three kind cards (photo, height map, normal map) with the guess marked
    "detected"; a starting preset.
 2. **Adjust**: **Simple** mode (eight macros: relief depth, detail scale, smooth, AO amount, roughness, crevices
-   (photo only), seamless, invert; each shows the maps it affects and "see in advanced") or **Advanced** mode
+   (photo only), seamless, invert; each shows the maps it affects and "see in advanced"; under them "Tile size
+   (m)" and "Max height (m)", the physical scale, with the derived normal strength) or **Advanced** mode
    (all parameters by group, help popover, search in both languages, groups hidden when they do not apply to
    the input kind, changed values highlighted, reset per parameter / group / all).
 3. **Export**: engine / target (`export_profile`, options and pt / en summaries from `/api/profiles`), normal

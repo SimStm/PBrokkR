@@ -160,7 +160,8 @@ def run_preview(state, body):
     seconds = time.perf_counter() - start
     encode_start = time.perf_counter()
     # The packed map is previewed as RGB: its alpha (smoothness by default) would hide the colours on screen.
-    encoded = {name: _png_data_url(array[..., :3] if name == "packed" else array) for name, array in maps.items()}
+    encoded = {name: _png_data_url(array[..., :3] if name in ("packed", "slope_height") else array)
+               for name, array in maps.items()}
     if params.input_kind == "photo" and extras["seamless_source"].ndim == 3 and "albedo" not in encoded:
         encoded["albedo"] = _png_data_url(extras["seamless_source"])  # for the viewport, even if not exported
     return {

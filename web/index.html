@@ -65,6 +65,16 @@
       <div id="simple-panel">
         <p class="muted small" data-i18n="simple.intro"></p>
         <div id="macros"></div>
+        <div class="physical" id="physical">
+          <div class="label" data-i18n="physical.title"></div>
+          <label class="row"><span class="label" data-i18n="physical.tile"></span>
+            <input id="physical-tile" type="number" min="0" step="0.1" placeholder="0">
+          </label>
+          <label class="row"><span class="label" data-i18n="physical.height"></span>
+            <input id="physical-height" type="number" min="0" step="0.005" placeholder="0">
+          </label>
+          <div id="physical-note" class="muted small"></div>
+        </div>
         <button id="macros-reset" type="button" class="link" data-i18n="simple.reset"></button>
       </div>
       <div id="advanced-panel" hidden>
@@ -105,6 +115,12 @@
       </label>
       <label class="row"><span class="label" data-i18n="export.bits"></span>
         <select id="export-bits"><option value="16">16</option><option value="8">8</option></select>
+      </label>
+      <label class="row"><span class="label" data-i18n="export.heightFormat"></span>
+        <select id="export-height-format">
+          <option value="png">PNG</option><option value="exr_float">EXR float</option>
+          <option value="exr_half">EXR half</option>
+        </select>
       </label>
       <label class="row"><span class="label" data-i18n="export.prefix"></span>
         <input id="export-prefix" type="text" spellcheck="false">

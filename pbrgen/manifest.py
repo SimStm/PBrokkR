@@ -23,6 +23,10 @@ MAP_INFO = {
     "smoothness": ("gray", "linear", "smoothness = 1 - roughness"),
     "mask": ("gray", "linear", "threshold mask, white = the highest parts"),
     "albedo": ("RGB", "sRGB", "seamless colour of the input"),
+    "tone": ("gray", "linear", "tone: band-limited brightness variation for the albedo (multiply)"),
+    "slope": ({"R": "dH/dx", "G": "dH/dv", "B": "0"}, "linear", "signed slope, 0.5 + 0.5 * slope / slope_scale"),
+    "slope_height": ({"R": "dH/dx", "G": "dH/dv", "B": "height", "A": "height"}, "linear",
+                     "signed slope (R, G, as in the slope map) and the height (B, A)"),
     "packed": ("RGBA", "linear", "channel-packed texture"),
 }
 
@@ -35,7 +39,7 @@ def entry(name, file_name, array, bits, params=None, channels=None, convention=N
         if name == "albedo" and array.ndim == 3 and array.shape[-1] == 4:
             channels = "RGBA"
         if name == "packed" and params is not None:
-            channels = params.pack_spec()
+            channels = params.pack_spec_full()
     row = {"map": name, "file": file_name, "channels": channels, "bit_depth": bits, "color_space": colour_space,
            "content": content or default_content}
     if name == "normal":
@@ -46,8 +50,18 @@ def entry(name, file_name, array, bits, params=None, channels=None, convention=N
     return row
 
 
+def physical_block(params, width):
+    """The physical scale of the run, or None: tile size, height range and the normal strength they give."""
+    if not params.physical():
+        return None
+    return {"tile_size_m": params.tile_size_m, "height_range_m": params.height_range_m,
+            "normal_strength_effective": round(params.effective_normal_strength(width), 6),
+            "slope_units": "metres per metre (rise over run)"}
+
+
 def build(params, rows, size, profile="standalone"):
     convention = next((r["normal_convention"] for r in rows if "normal_convention" in r), params.normal_convention)
+    physical = physical_block(params, int(size[1]))
     return {
         "generator": f"pbrgen {__version__}",
         "profile": profile,
@@ -56,6 +70,7 @@ def build(params, rows, size, profile="standalone"):
         "normal_convention": convention,
         "normal_green": GREEN[convention],
         "texture_space": "row 0 is the top of the texture (v = 1); x right, y up",
+        **({"physical_scale": physical} if physical else {}),
         "files": rows,
     }
 

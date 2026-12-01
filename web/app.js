@@ -9,11 +9,12 @@ import { applyI18n, language, setLanguage, t } from "./i18n.js";
 const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
 const THUMB_ORDER = ["albedo", "height", "normal", "ao", "curvature", "cavity", "roughness", "smoothness", "mask",
-                     "packed"];
+                     "tone", "slope", "slope_height", "packed"];
 // Export step: which *_enabled parameter writes which map.
 const EXPORT_MAPS = [["normal_enabled", "normal"], ["ao_enabled", "ao"], ["roughness_enabled", "roughness"],
                      ["pack_enabled", "packed"], ["curvature_enabled", "curvature"], ["cavity_enabled", "cavity"],
-                     ["smoothness_enabled", "smoothness"], ["mask_enabled", "mask"], ["albedo_enabled", "albedo"]];
+                     ["smoothness_enabled", "smoothness"], ["mask_enabled", "mask"], ["tone_enabled", "tone"],
+                     ["slope_enabled", "slope"], ["slope_pack_height", "slope_height"], ["albedo_enabled", "albedo"]];
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const clone = (value) => structuredClone(value);
@@ -81,6 +82,7 @@ function recompute() {
   advanced.refresh(state.params, state.macroMoved);
   refreshMacros(withoutMacros);
   refreshInputStep();
+  refreshPhysical();
   refreshExportStep();
   viewer.setFlipGreen(state.params.normal_convention === "directx");
   $("convention-note").hidden = state.params.normal_convention !== "directx";
@@ -298,6 +300,19 @@ function showMacroInAdvanced(macro) {
   advanced.flash(macro.params);
 }
 
+// Physical scale (tile_size_m, height_range_m): plain parameters shown in simple mode. When both are set the normal
+// strength is derived (Params.effective_normal_strength), so the note shows it.
+function refreshPhysical() {
+  const p = state.params;
+  for (const [id, key] of [["physical-tile", "tile_size_m"], ["physical-height", "height_range_m"]]) {
+    if (document.activeElement !== $(id)) $(id).value = p[key] ? String(p[key]) : "";
+  }
+  const on = p.tile_size_m > 0 && p.height_range_m > 0;
+  const width = p.reference_size || (state.upload ? state.upload.width : 1024);
+  const strength = on ? (p.height_range_m / p.tile_size_m) * width : p.normal_strength;
+  $("physical-note").textContent = on ? t("physical.on", { s: strength.toFixed(2) }) : t("physical.off");
+}
+
 // ------------------------------------------------------------------------------------------------------------
 // Step 2: advanced mode
 
@@ -384,6 +399,8 @@ function refreshExportStep() {
   if (![...size.options].some((o) => Number(o.value) === p.resize)) size.add(new Option(`${p.resize} px`, p.resize));
   size.value = String(p.resize);
   $("export-bits").value = String(p.height_bits);
+  $("export-height-format").value = p.height_format;
+  $("export-height-format").disabled = engine;
   const stem = state.upload ? state.upload.stem : "Texture";
   if (document.activeElement !== $("export-prefix")) {
     $("export-prefix").value = p.output_prefix === "Texture" ? stem : p.output_prefix;
@@ -671,6 +688,10 @@ function bindInputs() {
   $("export-convention").addEventListener("change", (e) => setOverride("normal_convention", e.target.value));
   $("export-size").addEventListener("change", (e) => setOverride("resize", Number(e.target.value)));
   $("export-bits").addEventListener("change", (e) => setOverride("height_bits", Number(e.target.value)));
+  $("export-height-format").addEventListener("change", (e) => setOverride("height_format", e.target.value));
+  for (const [id, key] of [["physical-tile", "tile_size_m"], ["physical-height", "height_range_m"]]) {
+    $(id).addEventListener("change", (e) => setOverride(key, Math.max(0, Number(e.target.value) || 0)));
+  }
   $("export-prefix").addEventListener("change", (e) => setOverride("output_prefix", e.target.value.trim() || "Texture"));
   $("preset-save").addEventListener("click", async () => {
     const name = $("preset-name").value.trim();

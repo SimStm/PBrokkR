@@ -93,6 +93,15 @@ class Params:
     height_contrast: float = _p(1.0, "Contrast around 0.5. 1 = unchanged.")
     height_gamma: float = _p(1.0, "Gamma (height ** gamma). > 1 sharpens peaks and widens valleys.")
     height_bits: int = _p(16, "Bit depth of the saved height. 8 bits terrace smooth slopes.", (8, 16))
+    height_format: str = _p("png", "File format of the height (standalone): png (height_bits), exr_float (32-bit "
+                                   "float OpenEXR, ZIP) or exr_half (16-bit float). Godot imports a 16-bit PNG as "
+                                   "8 bits, an EXR at full precision.", ("png", "exr_float", "exr_half"))
+
+    # Physical scale --------------------------------------------------------------------------------------------
+    tile_size_m: float = _p(0.0, "Real-world size of one tile in metres. With height_range_m, the normal and the "
+                                 "slope are physical (normal_strength is derived and ignored). 0 = off.")
+    height_range_m: float = _p(0.0, "Height difference in metres between white and black in the height. Used with "
+                                    "tile_size_m. 0 = off.")
 
     # Normal --------------------------------------------------------------------------------------------------------
     normal_enabled: bool = _p(True, "Write the normal map.")
@@ -131,6 +140,23 @@ class Params:
     smoothness_enabled: bool = _p(False, "Also write smoothness = 1 - roughness (Unity's convention).")
 
     # Threshold mask ------------------------------------------------------------------------------------------------
+    # Tone --------------------------------------------------------------------------------------------------------
+    tone_enabled: bool = _p(False, "Write <prefix>_Tone.png: brightness variation for the albedo, from the height's "
+                                   "own shading plus the source's clump-scale variation and fine grain (the AWP foam "
+                                   "mat detail G). Linear, band-limited: no large blotches.")
+    tone_height_weight: float = _p(0.55, "Weight of the height detail (height minus a 40 px blur) in the tone.")
+    tone_band_weight: float = _p(0.30, "Weight of the source's clump-scale variation (luminance minus a 24 px blur).")
+    tone_grain_weight: float = _p(0.15, "Weight of the source's fine grain (luminance minus a 2 px blur).")
+
+    # Slope ---------------------------------------------------------------------------------------------------------
+    slope_enabled: bool = _p(False, "Write <prefix>_Slope.png: the baked slope dH/dx (R) and dH/dv (G, v up), signed, "
+                                    "16-bit, encoded 0.5 + 0.5 * slope / slope_scale. A shader reads it instead of "
+                                    "taking screen derivatives of a filtered height. Units: height units per tile, or "
+                                    "metres per metre with the physical scale.")
+    slope_scale: float = _p(0.0, "Slope that maps to 0 / 1 in the slope map. 0 = automatic (the largest slope, "
+                                 "rounded up); the value used is in the manifest.")
+    slope_pack_height: bool = _p(False, "Also write <prefix>_SlopeHeight.png, 16-bit RGBA: R, G slope, B and A height.")
+
     mask_enabled: bool = _p(False, "Write a threshold mask of the highest parts of the height.")
     mask_coverage: float = _p(0.5, "Share of the area that is white.")
     mask_softness: float = _p(0.02, "Anti-aliasing width, in height units.")
@@ -139,6 +165,8 @@ class Params:
     metallic: float = _p(0.0, "Constant metallic value, available to packing as 'metallic'.")
     pack_enabled: bool = _p(True, "Write a packed RGBA texture.")
     pack_suffix: str = _p("MaskMap", "File suffix of the packed texture.")
+    pack_channels: str = _p("rgba", "rgba: four channels. rg: only R and G (B written as 0, no alpha), for a BC5 "
+                                    "two-channel texture, e.g. pack_r = ao, pack_g = tone.", ("rgba", "rg"))
     pack_r: str = _p("metallic", "Source of R: a map name, 'normal.x', a constant like '0.5', '1-<map>'.")
     pack_g: str = _p("ao", "Source of G.")
     pack_b: str = _p("1", "Source of B (detail mask in a Unity mask map).")
@@ -169,6 +197,8 @@ class Params:
             raise ValueError("mask_coverage must be in [0, 1]")
         if not 0.0 <= self.seam_detail_width <= 0.5:
             raise ValueError("seam_detail_width must be in [0, 0.5]")
+        if self.tile_size_m < 0.0 or self.height_range_m < 0.0 or self.slope_scale < 0.0:
+            raise ValueError("tile_size_m, height_range_m and slope_scale must be >= 0")
         if self.height_soft_k <= 0.0:
             raise ValueError("height_soft_k must be > 0")
         if self.height_dequantize_blur < 0.0:
@@ -176,6 +206,23 @@ class Params:
         if self.roughness_min > self.roughness_max:
             raise ValueError("roughness_min must not exceed roughness_max")
         return self
+
+    def physical(self):
+        """True when tile_size_m and height_range_m are both set: normals and slopes in real units."""
+        return self.tile_size_m > 0 and self.height_range_m > 0
+
+    def effective_normal_strength(self, width):
+        """normal_strength, or the physical one: height_range_m / tile_size_m slope per tile, in the units
+        derive.normal_map expects (per pixel at reference_size, or per pixel when reference_size is 0)."""
+        if not self.physical():
+            return self.normal_strength
+        return self.height_range_m / self.tile_size_m * (self.reference_size or width)
+
+    def pack_spec_full(self):
+        """The pack spec as written: R, G, B, A, or R, G and B = 0 for pack_channels = rg."""
+        if self.pack_channels == "rg":
+            return {"R": self.pack_r, "G": self.pack_g, "B": "0"}
+        return self.pack_spec()
 
     def pixel_scale(self, width):
         """Factor applied to pixel-sized parameters for an image `width` pixels across."""
@@ -233,12 +280,15 @@ GROUPS = (
     ("Input", ("input_", "albedo_")),
     ("Seam", ("seam_",)),
     ("Photo", ("photo_",)),
+    ("Physical", ("tile_size_m", "height_range_m")),
     ("Height", ("height_",)),
     ("Normal", ("normal_",)),
     ("AO", ("ao_",)),
     ("Curvature", ("curvature_",)),
     ("Cavity", ("cavity_",)),
     ("Roughness", ("roughness_", "smoothness_")),
+    ("Tone", ("tone_",)),
+    ("Slope", ("slope_",)),
     ("Mask", ("mask_",)),
     ("Pack", ("metallic", "pack_")),
     ("Export", ("export_",)),
@@ -266,6 +316,8 @@ RANGES = {
     "roughness_cavity_weight": (0.0, 2.0, 0.05), "roughness_curvature_weight": (0.0, 2.0, 0.05),
     "roughness_height_weight": (0.0, 2.0, 0.05), "roughness_contrast": (0.1, 4.0, 0.05),
     "mask_coverage": (0.0, 1.0, 0.01), "mask_softness": (0.001, 0.2, 0.001), "metallic": (0.0, 1.0, 0.01),
+    "tile_size_m": (0.0, 20.0, 0.1), "height_range_m": (0.0, 1.0, 0.005), "tone_height_weight": (0.0, 1.0, 0.05),
+    "tone_band_weight": (0.0, 1.0, 0.05), "tone_grain_weight": (0.0, 1.0, 0.05), "slope_scale": (0.0, 200.0, 1.0),
 }
 
 

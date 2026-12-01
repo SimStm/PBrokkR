@@ -150,6 +150,19 @@ HELP = {
     "height_bits": ("Profundidade de bits da altura gravada. 8 bits criam degraus em rampas suaves.",
                     "Mantenha 16 para displacement e parallax.",
                     "Keep 16 for displacement and parallax."),
+    "height_format": ("Formato do arquivo da altura (standalone): png (height_bits), exr_float (OpenEXR float de 32 "
+                      "bits, ZIP) ou exr_half (float de 16 bits). O Godot importa PNG de 16 bits como 8 bits; EXR, "
+                      "com precisão total.",
+                      "Altura para o Godot ou para deslocamento forte: exr_float.",
+                      "A height for Godot or for strong displacement: exr_float."),
+    "tile_size_m": ("Tamanho real de um tile em metros. Junto com height_range_m, o normal e a inclinação ficam "
+                    "físicos (o normal_strength é calculado e ignorado). 0 = desligado.",
+                    "Um piso de pedra de 2 m: 2. Mude o tamanho e o relevo continua com a mesma altura real.",
+                    "A 2 m stone floor: 2. Change the size and the relief keeps the same real height."),
+    "height_range_m": ("Diferença de altura em metros entre o branco e o preto da altura. Usado com tile_size_m. "
+                       "0 = desligado.",
+                       "Rocha: de 0,02 a 0,1; espuma: de 0,01 a 0,05.",
+                       "Rock: 0.02 to 0.1; foam: 0.01 to 0.05."),
     "normal_enabled": ("Grava o normal map.", "Quase sempre ligado.", "Almost always on."),
     "normal_strength": ("Multiplicador da inclinação (unidades de altura por pixel em reference_size).",
                         "De 4 a 8 para a maioria; espuma e areia ficam bem perto de 6.",
@@ -205,6 +218,32 @@ HELP = {
     "smoothness_enabled": ("Também grava smoothness = 1 - roughness (convenção do Unity).",
                            "Para shaders que pedem smoothness em vez de roughness.",
                            "For shaders that want smoothness instead of roughness."),
+    "tone_enabled": ("Grava <prefixo>_Tone.png: variação de brilho para o albedo, do sombreado da própria altura mais "
+                     "a variação na escala dos aglomerados e o grão fino da origem (o G do detalhe da espuma do AWP). "
+                     "Linear, de banda limitada: sem manchas grandes.",
+                     "Multiplique o albedo por ele, ou empacote com o AO num BC5 (pack_channels = rg).",
+                     "Multiply the albedo by it, or pack it with the AO in a BC5 (pack_channels = rg)."),
+    "tone_height_weight": ("Peso do detalhe da altura (altura menos um desfoque de 40 px) no tom.",
+                           "É o que faz cada aglomerado ter o próprio sombreado.",
+                           "It gives each clump its own shading."),
+    "tone_band_weight": ("Peso da variação da origem na escala dos aglomerados (luminância menos um desfoque de "
+                         "24 px).",
+                         "Suba para a cor seguir mais a foto.", "Raise it for the tone to follow the photo more."),
+    "tone_grain_weight": ("Peso do grão fino da origem (luminância menos um desfoque de 2 px).",
+                          "Grão de bolhas ou de areia; abaixe se virar chiado.",
+                          "Bubble or sand grain; lower it if it turns into hiss."),
+    "slope_enabled": ("Grava <prefixo>_Slope.png: a inclinação dH/dx (R) e dH/dv (G, v para cima), com sinal, 16 "
+                      "bits, codificada 0,5 + 0,5 * inclinação / slope_scale. O shader lê isto em vez de derivar na "
+                      "tela uma altura filtrada. Unidade: altura por tile, ou metro por metro com a escala física.",
+                      "A lição da espuma: derivadas de tela de uma altura bilinear desenham facetas e degraus.",
+                      "The foam lesson: screen derivatives of a bilinear height draw facets and stair steps."),
+    "slope_scale": ("Inclinação que vira 0 / 1 no mapa. 0 = automático (a maior inclinação, arredondada para cima); "
+                    "o valor usado vai no manifesto.",
+                    "Fixe um valor quando vários tiles precisam da mesma escala no shader.",
+                    "Pin a value when several tiles must share one scale in the shader."),
+    "slope_pack_height": ("Também grava <prefixo>_SlopeHeight.png, RGBA de 16 bits: R e G inclinação, B e A altura.",
+                          "Uma textura RGBA64 com tudo que o shader precisa para o relevo.",
+                          "One RGBA64 texture with all a shader needs for the relief."),
     "mask_enabled": ("Grava uma máscara de limiar das partes mais altas da altura.",
                      "Útil para musgo, neve ou água nas partes altas ou baixas.",
                      "Useful for moss, snow or water on the high or low parts."),
@@ -214,6 +253,10 @@ HELP = {
     "metallic": ("Valor constante de metallic, disponível no empacotamento como 'metallic'.",
                  "0 para materiais não metálicos (pedra, espuma, areia).",
                  "0 for non-metals (stone, foam, sand)."),
+    "pack_channels": ("rgba: quatro canais. rg: só R e G (B gravado como 0, sem alfa), para uma textura BC5 de dois "
+                      "canais, por exemplo pack_r = ao, pack_g = tone.",
+                      "BC5 guarda dois canais com mais qualidade que o BC7 guarda quatro.",
+                      "BC5 keeps two channels at higher quality than BC7 keeps four."),
     "pack_enabled": ("Grava uma textura RGBA empacotada.",
                      "O padrão é a mask map do URP/HDRP (metallic, AO, detail, smoothness).",
                      "The default is the URP/HDRP mask map (metallic, AO, detail, smoothness)."),
@@ -242,10 +285,12 @@ AFFECTS_BY_GROUP = {
     "Input": HEIGHT_CHAIN, "Seam": HEIGHT_CHAIN + ("albedo",), "Photo": HEIGHT_CHAIN, "Height": HEIGHT_CHAIN,
     "Normal": ("normal",), "AO": ("ao", "packed"), "Curvature": ("curvature", "roughness", "smoothness", "packed"),
     "Cavity": ("cavity", "roughness", "smoothness", "packed"), "Roughness": ("roughness", "smoothness", "packed"),
-    "Mask": ("mask",), "Pack": ("packed",),
+    "Mask": ("mask",), "Pack": ("packed",), "Physical": ("normal", "slope"), "Tone": ("tone", "packed"),
+    "Slope": ("slope",),
 }
 AFFECTS = {
     "reference_size": HEIGHT_CHAIN, "resize": HEIGHT_CHAIN + ("albedo",), "output_prefix": ("files",),
-    "albedo_enabled": ("albedo",), "height_bits": ("height",), "smoothness_enabled": ("smoothness",),
+    "albedo_enabled": ("albedo",), "height_bits": ("height",), "height_format": ("height", "files"),
+    "smoothness_enabled": ("smoothness",),
     "normal_convention": ("normal",), "normal_suffix_convention": ("files",), "export_profile": ("files",),
 }

@@ -9,7 +9,7 @@ import time
 
 import numpy as np
 
-from . import derive, diagnostics, filters, height_from_photo, io, manifest, profiles, seamless
+from . import derive, diagnostics, exr, filters, height_from_photo, io, manifest, profiles, seamless
 from .params import Params, save_json
 
 # Output file suffix per map name. Order is the write order.
@@ -23,6 +23,9 @@ OUTPUT_NAMES = {
     "smoothness": "Smoothness",
     "mask": "Mask",
     "albedo": "Albedo",
+    "tone": "Tone",
+    "slope": "Slope",
+    "slope_height": "SlopeHeight",
 }
 
 
@@ -182,7 +185,8 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
     needs_curvature = params.curvature_enabled or (roughness_on and params.roughness_curvature_weight > 0)
 
     if params.normal_enabled or "normal" in required:
-        maps["normal"] = timed("normal", derive.normal_map, height, params.normal_strength,
+        # With tile_size_m and height_range_m the strength is physical (Params.effective_normal_strength).
+        maps["normal"] = timed("normal", derive.normal_map, height, params.effective_normal_strength(height.shape[1]),
                                params.normal_convention, params.normal_method, params.reference_size)
     if params.ao_enabled or "ao" in required:
         maps["ao"] = timed("ao", derive.ambient_occlusion, height, [r * scale for r in params.ao_radii],
@@ -202,11 +206,23 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
             maps["smoothness"] = (1.0 - maps["roughness"]).astype(np.float32)
     if params.mask_enabled:
         maps["mask"] = timed("mask", derive.threshold_mask, height, params.mask_coverage, params.mask_softness)
+    pack_sources = "".join(params.pack_spec_full().values()) if params.pack_enabled else ""
+    if params.tone_enabled or "tone" in pack_sources:
+        maps["tone"] = timed("tone", derive.tone_map, height, tone_luminance(extras["seamless_source"], height, params),
+                             scale, params.tone_height_weight, params.tone_band_weight, params.tone_grain_weight)
+    if params.slope_enabled or params.slope_pack_height:
+        slope_x, slope_v, slope_scale = timed("slope", slope_fields, height, params)
+        if params.slope_enabled:
+            maps["slope"] = derive.slope_map(slope_x, slope_v, slope_scale)
+        if params.slope_pack_height:
+            encoded = derive.slope_map(slope_x, slope_v, slope_scale)
+            maps["slope_height"] = np.dstack([encoded[..., :2], height, height]).astype(np.float32)
     if params.pack_enabled:
         sources = dict(maps, metallic=np.full(height.shape, params.metallic, dtype=np.float32))
         if "ao" not in sources:
             sources["ao"] = np.ones(height.shape, dtype=np.float32)
-        maps["packed"] = timed("pack", derive.pack_channels, sources, params.pack_spec())
+        packed = timed("pack", derive.pack_channels, sources, params.pack_spec_full())
+        maps["packed"] = packed[..., :3] if params.pack_channels == "rg" else packed
 
     if (params.albedo_enabled or "albedo" in required) and image.ndim == 3 and params.input_kind != "normal":
         maps["albedo"] = np.clip(image, 0.0, 1.0)
@@ -218,7 +234,26 @@ def run_array(params, image, timings=None, extras=None, cache=None, warnings=Non
         maps.pop("cavity", None)
     if not params.roughness_enabled and "roughness" not in required:
         maps.pop("roughness", None)
+    if not params.tone_enabled:
+        maps.pop("tone", None)
     return maps
+
+
+def tone_luminance(source, height, params):
+    """The luminance the tone map reads: the (seamless) source, or the height when the source does not tile
+    (seam_target = height), is a normal map or has another size."""
+    if params.input_kind == "normal" or params.seam_target == "height" or source.shape[:2] != height.shape:
+        return height
+    return io.to_gray(source, params.input_channel)
+
+
+def slope_fields(height, params):
+    """(dH/dx, dH/dv, scale): slopes per tile, or metres per metre with the physical scale, and the slope_scale
+    they are encoded with (params.slope_scale, or the largest slope rounded up)."""
+    factor = params.height_range_m / params.tile_size_m if params.physical() else 1.0
+    slope_x, slope_v = derive.slopes(height, params.normal_method, factor)
+    scale = params.slope_scale or derive.nice_ceiling(max(float(np.abs(slope_x).max()), float(np.abs(slope_v).max())))
+    return slope_x, slope_v, scale
 
 
 def run(params, input_path, timings=None, warnings=None):
@@ -246,7 +281,10 @@ def write_outputs(maps, out_dir, params):
     os.makedirs(out_dir, exist_ok=True)
     written, rows = {}, []
     for row, array in profiles.outputs(maps, params):
-        io.save_png(os.path.join(out_dir, row["file"]), array, row["bit_depth"])
+        if row["file"].endswith(".exr"):
+            exr.write_exr(os.path.join(out_dir, row["file"]), array, "half" if row["bit_depth"] == 16 else "float")
+        else:
+            io.save_png(os.path.join(out_dir, row["file"]), array, row["bit_depth"])
         written[row["map"]] = os.path.join(out_dir, row["file"])
         rows.append(row)
     path = os.path.join(out_dir, manifest.manifest_name(params))
