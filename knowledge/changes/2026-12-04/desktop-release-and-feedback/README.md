@@ -48,4 +48,11 @@ same bundle name there.
 
 ## Release
 
-Filled in after the first workflow run (see the CHANGELOG and the GitHub release page).
+First run 2026-12-04 (`gh workflow run release.yml -f bump=patch`, run 47289967438): no tag existed, so the version
+was 1.0.0; all three builds passed; tag `v1.0.0` on b103df2 (no release commit was needed: the code and the CHANGELOG
+already said 1.0.0); release "PBrokkR 1.0.0" with `pbrokkr-1.0.0-windows-x64.zip` (33 MB), `-linux-x64.zip` (54 MB),
+`-macos-arm64.zip` (25 MB) and `SHA256SUMS.txt`. The Windows zip was downloaded, its checksum matched and its
+`pbrokkr-cli --version` printed `PBrokkR 1.0.0`.
+
+Follow-up: the run warns that `actions/checkout@v4`, `setup-python@v5`, `upload-artifact@v4` and
+`download-artifact@v4` target the deprecated Node.js 20; move them to their Node 24 majors.
