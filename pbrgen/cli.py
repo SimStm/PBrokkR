@@ -1,12 +1,14 @@
 """Command line interface.
 
     pbrgen generate [INPUT] [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
-                    [--kind height|photo|normal|procedural] [--size N] [--profile PROFILE] [--sheet]
+                    [--kind height|photo|normal|procedural] [--size N] [--profile PROFILE] [--pack [KIND]]
+                    [--sheet]
     pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
     pbrgen params [--json] [--lang en|pt]
     pbrgen macros
     pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
-    pbrgen serve [--port 8765] [--open]
+    pbrgen serve [--port 8765] [--open | --app] [--library DIR]
+    pbrgen mcp [--library DIR]
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
 INPUT may be left out for a procedural run: `pbrgen generate --kind procedural -p proc_bubbles --size 1024`.
@@ -27,7 +29,7 @@ import typing
 from dataclasses import fields
 
 from . import __version__, macros as macro_lib, pipeline, procedural
-from .params import Params, describe, strip_meta
+from .params import TEXPACK_KINDS, Params, describe, strip_meta
 from .profiles import PROFILE_KEYS
 from .sheet import contact_sheet
 
@@ -154,6 +156,9 @@ def _common_overrides(args):
         overrides["resize"] = args.size
     if args.profile:
         overrides["export_profile"] = args.profile
+    if getattr(args, "pack", None):
+        overrides["texpack_enabled"] = True
+        overrides["texpack_kind"] = args.pack
     return overrides
 
 
@@ -295,12 +300,17 @@ def cmd_preset_new(args):
 def cmd_serve(args):
     from . import server  # imported here: the other commands do not need http.server
     try:
-        return server.serve(args.port, args.open)
+        return server.serve(args.port, args.open, args.app, args.library)
     except OSError as exc:
         raise UsageError(f"cannot listen on 127.0.0.1:{args.port}: {exc}") from None
 
 
 # ---------------------------------------------------------------------------------------------------------------
+
+def cmd_mcp(args):
+    from . import mcp_server  # imported here: the other commands do not need it
+    return mcp_server.serve(args.library)
+
 
 def _add_run_options(parser):
     parser.add_argument("-o", "--out", help="output directory (generate: default out/<input name>)")
@@ -313,6 +323,9 @@ def _add_run_options(parser):
     parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
     parser.add_argument("--profile", choices=PROFILE_KEYS,
                         help="export profile (engine file set), shortcut for --set export_profile=...")
+    parser.add_argument("--pack", nargs="?", const="generic", choices=TEXPACK_KINDS, metavar="KIND",
+                        help="also write <prefix>.pbrpack, a texture pack for AskrGarden; KIND is generic (default), "
+                             "bark, leaf or ground (shortcut for --set texpack_enabled=true --set texpack_kind=KIND)")
     parser.add_argument("--sheet", action="store_true", help="also write a labelled contact sheet")
 
 
@@ -354,7 +367,18 @@ def build_parser():
     serve = commands.add_parser("serve", help="start the local web app (http://127.0.0.1:PORT)")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--open", action="store_true", help="open the browser")
+    serve.add_argument("--app", action="store_true",
+                       help="open in its own window (Edge or Chrome app mode; the default browser if neither is found)")
+    serve.add_argument("--library", metavar="DIR",
+                       help="folder for saved materials, exports and layouts (default: the saved setting, else "
+                            "<Documents>/PBrokkR)")
     serve.set_defaults(handler=cmd_serve)
+
+    mcp = commands.add_parser("mcp", help="run the MCP server on stdin / stdout (tools for AI agents)")
+    mcp.add_argument("--library", metavar="DIR",
+                     help="library folder for saved materials and default exports (default: the saved setting, else "
+                          "<Documents>/PBrokkR)")
+    mcp.set_defaults(handler=cmd_mcp)
     return parser
 
 

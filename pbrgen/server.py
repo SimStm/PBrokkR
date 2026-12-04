@@ -1,4 +1,4 @@
-"""Local web app: `pbrgen serve [--port 8765] [--open]`.
+"""Local web app (PBrokkR): `pbrgen serve [--port 8765] [--open | --app] [--library DIR]`.
 
 Python standard library only (http.server), bound to 127.0.0.1. The browser UI lives in web/; every map it shows
 comes from the same pipeline.run_array the CLI uses, and an export goes through the same write_outputs, so an
@@ -8,17 +8,33 @@ API (JSON unless noted)
   GET  /api/params                  schema per parameter: default, doc, help_pt/en, tip_pt/en, affects, choices,
                                     type, group, range (params.describe)
   GET  /api/profiles                export profiles: labels, summaries (pt/en), fixed normal convention, files
-  GET  /api/presets                 {"presets": [names]}
+  GET  /api/presets                 {"presets": [names]}: the bundled presets (read-only "Examples")
   GET  /api/presets/<name>          the preset's parameters
-  POST /api/presets/<name>[?overwrite=1]   body: parameters; refuses to overwrite without the flag
+  GET  /api/settings                the library folder, its default, the settings file, the version
+  POST /api/settings                {library: full path or "" for the default} -> the same answer
+  GET  /api/browse?dir=&ext=        one folder of this computer for the app's own file dialogs
+  POST /api/reveal                  {path}: opens the folder in the system's file manager
+  GET  /api/library                 saved materials by category, category suggestions, the examples
+  POST /api/materials/save          {path | category + name, params, upload_id, overwrite} -> the file, a thumbnail
+  POST /api/materials/open          {path | example} -> {params, upload (the material's own input image)}
+  GET  /api/thumb?path=|example=    PNG thumbnail of a library material or an example (rendered when stale)
+  POST /api/open-image              {path}: an image anywhere on this computer -> the same answer as /api/upload
+  GET  /api/layouts                 saved window layouts;  POST /api/layouts {name, layout}
+  POST /api/layouts/delete {name};  POST /api/layouts/rename {name, to}
+  POST /api/layouts/export {path, layout};  POST /api/layouts/import {path} -> {data}   (files anywhere)
   POST /api/upload                  body: raw image bytes, header X-Filename; -> {id, name, path, width, height,
                                     channels, guess_kind}
   GET  /api/uploads/<id>            the same info for an earlier upload of this server session
   POST /api/run                     {upload_id (not for input_kind procedural), params, preview_size} -> {maps: {name: data URL}, timings, seam,
                                     warnings, files (names the export would write), profile_files (with
                                     "profile_files": true: {file: data URL} of the active profile), ...}
-  POST /api/export                  {upload_id, params} -> full resolution into out/app/exports/<prefix>/ -> paths,
-                                    warnings
+  POST /api/export                  {upload_id, params, out_dir (optional full path)} -> full resolution into
+                                    out_dir, default <library>/exports/<prefix>/ -> paths, warnings
+  POST /api/export/status           {upload_id, params, out_dir} -> {fresh}: true when that folder already holds
+                                    exactly this export (the UI then disables its Export button)
+
+User files live in the library folder (pbrgen/library.py), outside the app folder. Absolute paths are allowed
+because the server is local and single-user; it answers only local Host and Origin headers.
 """
 import base64
 import hashlib
@@ -26,6 +42,9 @@ import io as std_io
 import json
 import os
 import re
+import shutil
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -36,13 +55,15 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 from PIL import Image
 
-from . import filters, io, pipeline, procedural, profiles
+from . import __version__, filters, io, pipeline, procedural, profiles, thumbnail
+from .library import APP_NAME, IMAGE_EXTENSIONS, Library, LibraryError, inside, is_abs, posix
 from .params import Params, describe, strip_meta
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(PROJECT_ROOT, "web")
 MAX_UPLOAD_BYTES = 256 * 1024 * 1024
 _NAME_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
 _STATIC_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
                  ".json": "application/json", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
@@ -57,17 +78,30 @@ class ApiError(Exception):
 class AppState:
     """Uploads and per-upload stage caches. One user, local: a lock serialises the runs."""
 
-    def __init__(self, out_root, presets_dir):
-        self.out_root = out_root
+    def __init__(self, out_root, presets_dir, library=None, config_dir=None):
         self.presets_dir = presets_dir
-        self.session_dir = os.path.join(out_root, "session")
-        self.exports_dir = os.path.join(out_root, "exports")
-        self.uploads = {}  # id -> {"path", "name", "image", "preview_cache", "export_cache"}
+        # An explicit out_root (tests, scripts) keeps everything under it; else the user's library is used.
+        self.library = Library(library or (os.path.join(out_root, "library") if out_root else None),
+                               config_dir or (os.path.join(out_root, "config") if out_root else None))
+        self.uploads = {}  # id -> {"path", "name", "image", "preview_cache", "export_cache", "thumb_cache"}
         self.lock = threading.Lock()
         self.run_count = 0  # preview runs served (diagnostics, UI smoke test)
+        self.export_count = 0  # full-resolution exports written
         # Procedural runs have no upload: one shared entry holds their stage caches.
         self.procedural = {"path": None, "name": None, "stem": "proc", "image": None, "preview_cache": {},
-                           "export_cache": {}}
+                           "export_cache": {}, "thumb_cache": {}}
+
+    @property
+    def out_root(self):
+        return self.library.root
+
+    @property
+    def session_dir(self):
+        return self.library.path(".cache", "session")
+
+    @property
+    def exports_dir(self):
+        return self.library.path("exports")
 
     def add_upload(self, data, filename):
         if not data:
@@ -89,8 +123,21 @@ class AppState:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"not a readable image: {exc}") from None
         with self.lock:
             self.uploads[digest] = {"path": path, "name": name, "stem": safe_stem, "image": image,
-                                    "preview_cache": {}, "export_cache": {}}
+                                    "preview_cache": {}, "export_cache": {}, "thumb_cache": {}}
         return self.upload_info(digest)
+
+    def add_upload_from_path(self, path, name=None):
+        """An image anywhere on this computer (the app's file dialog, or a material's own source image)."""
+        if not is_abs(path) or not path.lower().endswith(IMAGE_EXTENSIONS):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "path must be the full path of an image file")
+        try:
+            if os.path.getsize(path) > MAX_UPLOAD_BYTES:
+                raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "image too large")
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError as exc:
+            raise ApiError(HTTPStatus.NOT_FOUND, f"cannot read {path}: {exc.strerror or exc}") from None
+        return self.add_upload(data, name or os.path.basename(path))
 
     def upload_info(self, upload_id):
         entry = self.upload(upload_id)
@@ -199,19 +246,200 @@ def run_preview(state, body):
     }
 
 
-def run_export(state, body):
-    entry, params = _entry_and_params(state, body)
+def _export_target(state, body, params):
+    """The export folder: body["out_dir"] (a full path chosen in the file dialog) or <library>/exports/<prefix>."""
     if not _NAME_PATTERN.match(params.output_prefix):
         raise ApiError(HTTPStatus.BAD_REQUEST, "output_prefix may only use letters, digits, '_', '-' and '.'")
-    out_dir = os.path.join(state.exports_dir, params.output_prefix)
+    out_dir = body.get("out_dir")
+    if out_dir:
+        if not is_abs(out_dir):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "out_dir must be a full path")
+        return os.path.abspath(out_dir)
+    return os.path.join(state.exports_dir, params.output_prefix)
+
+
+def _export_key(body, params):
+    """What an export depends on: the program version, the input image (uploads are named by content) and every
+    parameter. Two exports with the same key write the same bytes."""
+    source = "procedural" if params.input_kind == "procedural" else str(body.get("upload_id"))
+    text = json.dumps({"version": __version__, "input": source, "params": params.to_dict()}, sort_keys=True)
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def _export_record(state, out_dir):
+    name = hashlib.sha1(os.path.normcase(os.path.abspath(out_dir)).encode("utf-8")).hexdigest()[:16]
+    return state.library.path(".cache", "exports", name + ".json")
+
+
+def export_status(state, body):
+    """{"fresh": true} when out_dir already holds exactly this export: same key and every file still there."""
+    _, params = _entry_and_params(state, body)
+    out_dir = _export_target(state, body, params)
+    fresh = False
+    try:
+        with open(_export_record(state, out_dir), encoding="utf-8") as fh:
+            record = json.load(fh)
+        fresh = record.get("key") == _export_key(body, params) and \
+            all(os.path.isfile(path) for path in record.get("files", {}).values())
+    except (OSError, ValueError):
+        pass
+    return {"fresh": fresh, "out_dir": posix(out_dir)}
+
+
+def run_export(state, body):
+    entry, params = _entry_and_params(state, body)
+    out_dir = _export_target(state, body, params)
     timings, warnings = {}, []
     start = time.perf_counter()
     with state.lock:
         maps = pipeline.run_array(params, entry["image"], timings, cache=entry["export_cache"], warnings=warnings)
-        written = pipeline.export(maps, out_dir, params)
-    return {"warnings": warnings, "out_dir": os.path.abspath(out_dir), "files": {k: os.path.abspath(v) for k, v in written.items()},
+        try:
+            written = pipeline.export(maps, out_dir, params)
+        except OSError as exc:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"cannot write to {out_dir}: {exc.strerror or exc}") from None
+        state.export_count += 1
+    files = {k: os.path.abspath(v) for k, v in written.items()}
+    record = {"key": _export_key(body, params), "out_dir": posix(out_dir), "files": files}
+    try:
+        path = _export_record(state, out_dir)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(record, fh, indent=2)
+    except OSError:
+        pass  # the record is only an optimisation: without it the next status says "not fresh"
+    return {"warnings": warnings, "out_dir": os.path.abspath(out_dir), "files": files,
             "size": int(maps["height"].shape[1]), "total_s": round(time.perf_counter() - start, 3),
             "source_path": entry["path"]}
+
+
+# ---- library: materials, thumbnails, layouts, file dialogs -----------------------------------------------------
+
+def _thumbnail_bytes(state, entry, params):
+    """A 256 px lit swatch of these parameters (pbrgen/thumbnail.py), from the same pipeline as everything else."""
+    image = entry["image"]
+    full = params.resize or (min(image.shape[:2]) if image is not None else procedural.DEFAULT_SIZE)
+    small = Params.from_dict(dict(params.to_dict(), resize=min(thumbnail.SIZE, full), normal_enabled=True,
+                                  ao_enabled=True, texpack_enabled=False, export_profile="standalone"))
+    extras = {}
+    with state.lock:
+        maps = pipeline.run_array(small, image, {}, extras, cache=entry["thumb_cache"])
+    albedo = extras.get("seamless_source") if params.input_kind == "photo" else None
+    return thumbnail.png_bytes(maps, albedo, small.normal_convention)
+
+
+def _write_thumbnail(state, target, entry, params):
+    if not target:
+        return False
+    try:
+        data = _thumbnail_bytes(state, entry, params)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as fh:
+            fh.write(data)
+        return True
+    except (OSError, ValueError):
+        return False  # a thumbnail never fails a save
+
+
+def library_listing(state):
+    return dict(state.library.materials(), examples=list_presets(state)["presets"],
+                examples_dir=posix(state.presets_dir))
+
+
+def save_material(state, body):
+    """Saves the current parameters as a material: body["path"] (a full path from the save dialog) or
+    category + name inside the library. The input image is copied beside it and a thumbnail is written."""
+    entry, params = _entry_and_params(state, body)
+    if body.get("path"):
+        path = body["path"]
+    else:
+        path = state.library.material_path(body.get("category") or "", body.get("name"))
+    if inside(path, state.presets_dir):
+        raise ApiError(HTTPStatus.FORBIDDEN, "the examples are read-only: save into the library or another folder")
+    data = params.to_dict()
+    if data["output_prefix"] in (Params.output_prefix, entry["stem"]):
+        data.pop("output_prefix")  # same rule as a preset: outputs are named after the input unless told otherwise
+    note = state.library.save_material(path, data, entry["path"], bool(body.get("overwrite")))
+    thumb = _write_thumbnail(state, state.library.thumb_path(path), entry, params)
+    return {"name": note["name"], "path": posix(path), "source": note.get("source"), "thumbnail": thumb,
+            "in_library": inside(path, state.library.root)}
+
+
+def open_material(state, body):
+    """A material file anywhere on the computer, or a bundled example: its parameters and, when the file has its
+    own input image, that image as an upload."""
+    example = body.get("example")
+    if example:
+        return dict(get_preset(state, example), upload=None, path=None, example=True)
+    path = body.get("path")
+    if not is_abs(path) or not path.lower().endswith(".json"):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "path must be the full path of a .json material or preset")
+    data, source, note = Library.read_material(path)
+    try:
+        params = Params.from_dict(data)  # refuse a file that is not a set of parameters
+    except (KeyError, ValueError, TypeError) as exc:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{os.path.basename(path)} is not a material or a preset: "
+                                               f"{exc.args[0] if exc.args else exc}") from None
+    upload = state.add_upload_from_path(source) if source and params.input_kind != "procedural" else None
+    return {"name": note.get("name") or os.path.basename(path)[:-5], "params": data, "upload": upload,
+            "path": posix(path), "example": inside(path, state.presets_dir)}
+
+
+def thumbnail_png(state, query):
+    """PNG bytes of a material's or an example's thumbnail; rendered and stored when missing or older than its
+    file. 404 when it cannot be made (a photo preset without an image, a material outside the library)."""
+    example = query.get("example", [""])[0]
+    if example:
+        source_file, target = _preset_path(state, example), state.library.thumb_path(example=example)
+    else:
+        source_file = query.get("path", [""])[0]
+        if not is_abs(source_file):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "path must be a full path")
+        target = state.library.thumb_path(source_file)
+    if not target or not os.path.isfile(source_file):
+        raise ApiError(HTTPStatus.NOT_FOUND, "no thumbnail")
+    if not os.path.isfile(target) or os.path.getmtime(target) < os.path.getmtime(source_file):
+        data, source, _ = Library.read_material(source_file)
+        try:
+            params = Params.from_dict(data)
+        except (KeyError, ValueError, TypeError):
+            raise ApiError(HTTPStatus.NOT_FOUND, "no thumbnail") from None
+        if params.input_kind == "procedural":
+            entry = state.procedural
+        elif source:
+            entry = {"image": io.load_image(source), "thumb_cache": {}}
+        else:
+            raise ApiError(HTTPStatus.NOT_FOUND, "no thumbnail (the file has no input image)")
+        if not _write_thumbnail(state, target, entry, params):
+            raise ApiError(HTTPStatus.NOT_FOUND, "no thumbnail")
+    with open(target, "rb") as fh:
+        return fh.read()
+
+
+def settings(state):
+    return dict(state.library.describe(), name=APP_NAME, version=__version__, examples=posix(state.presets_dir))
+
+
+def set_settings(state, body):
+    if "library" in body:
+        state.library.set_root(body["library"] or state.library.default_root)
+    return settings(state)
+
+
+def reveal(body):
+    """Shows a folder (or the folder of a file) in the system's file manager."""
+    path = body.get("path")
+    if not is_abs(path) or not os.path.exists(path):
+        raise ApiError(HTTPStatus.NOT_FOUND, f"not found: {path}")
+    folder = path if os.path.isdir(path) else os.path.dirname(path)
+    try:
+        if sys.platform == "win32":
+            os.startfile(folder)  # noqa: S606 - a folder, opened by the user's own file manager
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, f"cannot open the folder: {exc.strerror or exc}") from None
+    return {"ok": True, "path": posix(folder)}
 
 
 def list_presets(state):
@@ -233,21 +461,6 @@ def get_preset(state, name):
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
     return {"name": name, "params": strip_meta(data)}
-
-
-def save_preset(state, name, body, overwrite):
-    path = _preset_path(state, name)
-    if os.path.exists(path) and not overwrite:
-        raise ApiError(HTTPStatus.CONFLICT, f"preset '{name}' exists (save with overwrite)")
-    params = _params_from(body)
-    data = params.to_dict()
-    if data["output_prefix"] == Params.output_prefix:
-        data.pop("output_prefix")  # same rule as the CLI: a preset does not name outputs unless told to
-    os.makedirs(state.presets_dir, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2)
-        fh.write("\n")
-    return {"name": name, "path": os.path.abspath(path)}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -280,23 +493,62 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError as exc:
             raise ApiError(HTTPStatus.BAD_REQUEST, f"bad JSON: {exc}") from None
 
+    def _local(self):
+        """Only this computer's own pages may call the API: the routes read and write real paths."""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        origin = self.headers.get("Origin")
+        return host in LOCAL_HOSTS and (not origin or (urlparse(origin).hostname or "") in LOCAL_HOSTS)
+
     def _dispatch(self, method):
         url = urlparse(self.path)
         path = url.path
         state = self.state
+        query = parse_qs(url.query)
         try:
+            if not self._local():
+                raise ApiError(HTTPStatus.FORBIDDEN, "this server only answers local requests")
             if method == "GET" and path == "/api/params":
                 return self._send(200, describe())
             if method == "GET" and path == "/api/profiles":
                 return self._send(200, profiles.describe())
             if method == "GET" and path == "/api/presets":
                 return self._send(200, list_presets(state))
-            if path.startswith("/api/presets/"):
-                name = path[len("/api/presets/"):]
+            if method == "GET" and path.startswith("/api/presets/"):
+                return self._send(200, get_preset(state, path[len("/api/presets/"):]))
+            if path == "/api/settings":
+                return self._send(200, settings(state) if method == "GET" else set_settings(state, self._json_body()))
+            if method == "GET" and path == "/api/browse":
+                extensions = query.get("ext", [""])[0].split(",")
+                return self._send(200, state.library.browse(query.get("dir", [""])[0], extensions, state.presets_dir))
+            if method == "POST" and path == "/api/reveal":
+                return self._send(200, reveal(self._json_body()))
+            if method == "GET" and path == "/api/library":
+                return self._send(200, library_listing(state))
+            if method == "POST" and path == "/api/materials/save":
+                return self._send(200, save_material(state, self._json_body()))
+            if method == "POST" and path == "/api/materials/open":
+                return self._send(200, open_material(state, self._json_body()))
+            if method == "GET" and path == "/api/thumb":
+                return self._send(200, thumbnail_png(state, query), "image/png")
+            if method == "POST" and path == "/api/open-image":
+                return self._send(200, state.add_upload_from_path(self._json_body().get("path")))
+            if path == "/api/layouts":
                 if method == "GET":
-                    return self._send(200, get_preset(state, name))
-                overwrite = parse_qs(url.query).get("overwrite", ["0"])[0] in ("1", "true")
-                return self._send(200, save_preset(state, name, self._json_body(), overwrite))
+                    return self._send(200, state.library.layouts())
+                body = self._json_body()
+                return self._send(200, state.library.save_layout(body.get("name"), body.get("layout")))
+            if method == "POST" and path == "/api/layouts/delete":
+                return self._send(200, state.library.delete_layout(self._json_body().get("name")))
+            if method == "POST" and path == "/api/layouts/rename":
+                body = self._json_body()
+                return self._send(200, state.library.rename_layout(body.get("name"), body.get("to")))
+            if method == "POST" and path == "/api/layouts/export":
+                body = self._json_body()
+                return self._send(200, Library.export_layout(body.get("path"), body.get("layout")))
+            if method == "POST" and path == "/api/layouts/import":
+                return self._send(200, Library.import_layout(self._json_body().get("path")))
+            if method == "POST" and path == "/api/export/status":
+                return self._send(200, export_status(state, self._json_body()))
             if method == "GET" and path.startswith("/api/uploads/"):
                 return self._send(200, state.upload_info(path[len("/api/uploads/"):]))
             if method == "POST" and path == "/api/upload":
@@ -308,7 +560,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET":
                 return self._static(path)
             raise ApiError(HTTPStatus.NOT_FOUND, f"no route {method} {path}")
-        except ApiError as exc:
+        except (ApiError, LibraryError) as exc:
             return self._send(exc.status, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001 - report, keep serving
             return self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(exc).__name__}: {exc}"})
@@ -329,10 +581,10 @@ class Handler(BaseHTTPRequestHandler):
         self._dispatch("POST")
 
 
-def make_server(port=8765, out_root=None, presets_dir=None):
-    """Builds (does not start) the server. port 0 picks a free port: see server.server_address."""
-    state = AppState(out_root or os.path.join(PROJECT_ROOT, "out", "app"),
-                     presets_dir or os.path.join(PROJECT_ROOT, "presets"))
+def make_server(port=8765, out_root=None, presets_dir=None, library=None, config_dir=None):
+    """Builds (does not start) the server. port 0 picks a free port: see server.server_address. With out_root (tests,
+    scripts) the library is <out_root>/library; else `library`, the saved setting, or <Documents>/PBrokkR."""
+    state = AppState(out_root, presets_dir or os.path.join(PROJECT_ROOT, "presets"), library, config_dir)
     handler = type("BoundHandler", (Handler,), {"state": state})
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
@@ -340,12 +592,51 @@ def make_server(port=8765, out_root=None, presets_dir=None):
     return server
 
 
-def serve(port=8765, open_browser=False):
-    server = make_server(port)
+def find_app_browser():
+    """Microsoft Edge or Chrome / Chromium for a chromeless `--app=<url>` window; None when none is installed."""
+    candidates = []
+    if sys.platform == "win32":
+        for variable in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+            base = os.environ.get(variable)
+            if base:
+                candidates += [os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+                               os.path.join(base, "Google", "Chrome", "Application", "chrome.exe")]
+    elif sys.platform == "darwin":
+        for app in ("Microsoft Edge", "Google Chrome", "Chromium"):
+            for base in ("/Applications", os.path.expanduser("~/Applications")):
+                candidates.append(f"{base}/{app}.app/Contents/MacOS/{app}")
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    for name in ("msedge", "microsoft-edge", "chrome", "google-chrome", "google-chrome-stable", "chromium",
+                 "chromium-browser"):
+        found = shutil.which(name)
+        if found:
+            return found
+    return None
+
+
+def open_app(url, app=False):
+    """Opens the UI: its own window (`--app`) when Edge or Chrome is found, else the default browser. Returns
+    "app" or "browser". Never installs anything."""
+    if app:
+        browser = find_app_browser()
+        if browser:
+            try:
+                subprocess.Popen([browser, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return "app"
+            except OSError:
+                pass
+    webbrowser.open(url)
+    return "browser"
+
+
+def serve(port=8765, open_browser=False, app=False, library=None):
+    server = make_server(port, library=library)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(f"pbrgen web app on {url}  (Ctrl+C to stop; outputs in {server.state.out_root})")
-    if open_browser:
-        threading.Timer(0.5, webbrowser.open, (url,)).start()
+    print(f"{APP_NAME} on {url}  (Ctrl+C to stop; your files are in {server.state.library.root})", flush=True)
+    if open_browser or app:
+        threading.Timer(0.5, open_app, (url, app)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,8 +1,16 @@
-# PBRGenerator (pbrgen)
+# PBrokkR (PBRGenerator, `pbrgen`)
 
-**Height-first PBR map generator: a command line and a local web app with a live 3D preview.**
+**Height-first PBR map generator: a desktop-like local app with a live 3D preview, a command line, a Python API and an
+MCP server for AI agents.**
 
-From one image (a height map, a photo or albedo, or a tangent-space normal map) pbrgen makes a tileable height and
+The product is called **PBrokkR** (Brokkr is the dwarf smith who forged Mjölnir; the capital P, B and R spell what it
+forges). The Python package, the command and the launchers keep the short name `pbrgen`.
+
+Full user documentation, in English and Portuguese, with images and comparisons: [`docs/site/`](docs/site/)
+(see [Documentation site](#documentation-site)).
+
+From one image (a height map, a photo or albedo, or a tangent-space normal map), or from a procedural generator,
+PBrokkR makes a tileable height and
 derives from it the normal, ambient occlusion, curvature, cavity, roughness, smoothness, a threshold mask and a packed
 RGBA texture (a Unity mask map by default), plus the seamless albedo of a photo.
 
@@ -20,12 +28,21 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 | --- | --- |
 | ![Procedural foam mix: the Gerar (procedural) card with the bubble sliders and layers](docs/images/app_procedural_card.jpg) | ![Export step: Unreal Engine 5 profile, locked convention, list of files](docs/images/app_export_profiles.jpg) |
 
+| Save a material: name, category, where it goes | The command palette (`Ctrl+K`) |
+| --- | --- |
+| ![Save material dialog with category suggestions](docs/images/app_save_material.jpg) | ![Command palette](docs/images/app_command_palette.jpg) |
+
+| Layout "Classic" | Layout "Compare" |
+| --- | --- |
+| ![Classic layout](docs/images/app_layout_classic.jpg) | ![Compare layout](docs/images/app_layout_compare.jpg) |
+
 ## Contents
 
 - [Features](#features)
 - [Install](#install)
 - [Quick start: web app](#quick-start-web-app)
 - [Quick start: command line](#quick-start-command-line)
+- [Library, materials and layouts](#library-materials-and-layouts)
 - [Input kinds](#input-kinds)
 - [Simple and advanced modes, macros](#simple-and-advanced-modes-macros)
 - [CLI reference](#cli-reference)
@@ -34,7 +51,10 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - [New maps and physical scale](#new-maps-and-physical-scale)
 - [Outputs and naming](#outputs-and-naming)
 - [Engine export profiles](#engine-export-profiles)
+- [Texture pack for AskrGarden](#texture-pack-for-askrgarden)
 - [Using the maps in Unity](#using-the-maps-in-unity)
+- [MCP server for AI agents](#mcp-server-for-ai-agents)
+- [Documentation site](#documentation-site)
 - [Python API](#python-api)
 - [Architecture](#architecture)
 - [Testing](#testing)
@@ -53,13 +73,20 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Resolution independent**: pixel sizes and normal strength are defined at 1024 px and scale with the image, so a
   preset looks the same at 512 and at 4096.
 - **Local web app** (no internet needed): step-by-step input / adjust / export, Portuguese (default) and English,
-  simple mode with eight plain controls, advanced mode with all 102 parameters and bilingual help, live three.js
+  simple mode with eight plain controls, advanced mode with all parameters and bilingual help, live three.js
   preview on a plane, sphere, cube or cylinder with tiling, displacement and movable light, URL that keeps the state,
   "Copy CLI" for the equivalent command.
 - **Engine export profiles**: Unity 6 URP and HDRP Lit, Unreal Engine 5 and Godot 4 file sets with the engine's
   names, channel packing (MaskMap, MetallicSmoothness, ORM), normal convention and 16-bit height, plus a manifest
   and import notes.
-- **Same bytes everywhere**: the web export and `pbrgen generate` with the same parameters write identical files.
+- **Desktop-like shell**: menu bar, command palette (`Ctrl+K`), shortcuts, dockable panels whose borders push their
+  neighbours, three built-in layouts and your own saved by name (JSON, import / export).
+- **Library**: a folder you choose (default `Documents/PBrokkR`) with materials by category, thumbnails, exports
+  and layouts; the bundled presets are read-only examples.
+- **Texture pack**: one `.pbrpack` file that AskrGarden imports into a PBR material.
+- **MCP server**: `pbrgen mcp` gives an AI agent the same commands as the CLI and the app.
+- **Same bytes everywhere**: the web export, `pbrgen generate` and the MCP `generate` tool with the same parameters
+  write identical files.
 - **Reproducible runs**: `<prefix>_params.json` next to every output is itself a preset.
 
 ## Install
@@ -94,50 +121,53 @@ PIP_CACHE_DIR="$PWD/.cache/pip" .venv/bin/python -m pip install -r requirements.
 ## Quick start: web app
 
 ```powershell
-.\pbrgen.cmd serve --open          # http://127.0.0.1:8765, local only; --port to change it
+.\pbrgen.cmd serve --app           # its own window (Edge or Chrome app mode); http://127.0.0.1:8765, local only
+.\pbrgen.cmd serve --open          # a normal browser tab instead; --port to change the port
+.\pbrgen.cmd serve --app --library D:\Textures\PBrokkR    # another library folder for this session
 ```
 
 ```sh
-./pbrgen.sh serve --open
+./pbrgen.sh serve --app
 ```
 
-The interface is in Portuguese by default; **PT / EN** in the top bar switches it (the choice is remembered). The top
-bar also shows the input file and size, the Simple / Advanced switch, **Copy CLI** and **Export**.
+The interface is in Portuguese by default; **PT / EN** in the top bar switches it (the choice is remembered).
 
-The left panel goes step by step:
+**Top bar**: the menus (**File, Edit, View, Help**), the open file and its size, **Commands** (`Ctrl+K`, the command
+palette), the Simple / Advanced switch, **Copy CLI** and **Export**. Every action is a command, so it is in a menu,
+in the palette and, for the common ones, on a shortcut: `Ctrl+O` open image, `Ctrl+Shift+O` open material, `Ctrl+S`
+save material, `Ctrl+Shift+S` save as, `Ctrl+E` export, `Ctrl+,` preferences.
 
-1. **Input**: drop an image (or click). "What kind of image is it?" offers three cards: photo / regular texture,
-   height map (grey, light = high) and normal map (purple/blue). The app preselects its guess (marked "detected"); a
-   click changes it. "Starting point" loads a preset.
+**Panels** (each is a tab that can be moved, stacked, resized, maximised with a double click, or closed):
+
+1. **Input**: drop an image (or click). "What kind of image is it?" offers four cards: photo / regular texture,
+   height map (grey, light = high), normal map (purple/blue) and "Generate (procedural)". The app preselects its
+   guess (marked "detected"); a click changes it.
 2. **Adjust**, in simple or advanced mode (see [below](#simple-and-advanced-modes-macros)).
 3. **Export**: engine / target (standalone loose maps, or the Unity URP, Unity HDRP, Unreal or Godot file set,
-   with a one-line explanation), normal convention (OpenGL for Unity), which maps to write, size, height bit
-   depth, file prefix, the list of files the export will write, save as preset, and the equivalent CLI command.
-   An engine profile sets the convention, the maps and the height bits itself, so those controls lock.
+   with a one-line explanation), normal convention, which maps to write, size, height bit depth and format, file
+   prefix, output folder, the texture pack block, the list of files the export will write, "Save material to the
+   library…" and the equivalent CLI command. An engine profile sets the convention, the maps and the height bits
+   itself, so those controls lock. The export button is disabled while the files on disk match what is on screen.
+- **3D preview**, with three collapsible groups: **Mesh & tiling** (plane, sphere, cube or cylinder; tiling 1x to
+  4x to look for seams; displacement; normal scale; wireframe), **Light** (direction, sun height, intensity,
+  environment, exposure; Shift + drag moves the light) and **Display** (which maps the material uses; preview
+  resolution 256 to 2048 px).
+- **Maps**: click one to see it larger, "2x2" to see it tiled. "Pipeline maps / Profile files" switches the
+  thumbnails between the pipeline's maps and the files the active export profile will write.
+- **Library**: your materials by category and the bundled examples, with thumbnails and a search field.
+- **Log**: the export log, stage timings and input warnings.
 
-The viewport toolbar has three collapsible groups:
-
-- **Mesh & tiling**: plane, sphere, cube or cylinder; tiling 1x to 4x to look for seams; displacement; normal scale;
-  wireframe.
-- **Light**: direction, sun height, intensity, environment, exposure. Shift + drag on the viewport moves the light.
-- **Display**: which maps the material uses; preview resolution (256 to 2048 px).
-
-The right panel shows the maps: click one to see it larger, "2x2" to see it tiled. "Mapas do pipeline / Arquivos do
-perfil" switches the thumbnails between the pipeline's maps and the files the active export profile will write
-(packed, green flipped, named as on disk). The export log and the stats are drawers, closed by default.
-
-Previews update live. The resize, seamless and height-estimation stages are cached per upload, so a normal or AO
+Previews update live. The resize, seamless and height-estimation stages are cached per image, so a normal or AO
 change only redoes the derived maps. **Export** writes the maps and `<prefix>_params.json` to
-`out/app/exports/<prefix>/`.
+`<library>/exports/<prefix>/`, or to the folder you choose.
 
-The URL keeps the state, so a view can be bookmarked or shared on the same machine:
+The URL keeps the state, so a view can be bookmarked on the same machine:
 
 ```
 ?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&profile=unity_urp&m_relief_depth=1.4
 &help=normal_strength&q=<search>&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30
+&layout=default|classic|compare&show=export,library
 ```
-
-At 1280 px wide nothing scrolls sideways; below 1100 px the maps panel moves under the viewport.
 
 ## Quick start: command line
 
@@ -159,6 +189,33 @@ At 1280 px wide nothing scrolls sideways; below 1100 px the maps panel moves und
 ```
 
 On macOS / Linux use `./pbrgen.sh` and forward slashes.
+
+## Library, materials and layouts
+
+The **library** is one folder: `Documents/PBrokkR` by default, changed in **File > Preferences** or with
+`serve --library DIR`.
+
+```
+<library>/
+  materials/<category>/<name>.json          a saved material (every parameter + a "$material" note)
+  materials/<category>/<name>_source.png    a copy of its input image, so the folder is portable
+  exports/<prefix>/                         default export folder
+  layouts/<name>.json                       window layouts saved by name
+  thumbnails/                               one PNG per material and per example
+  .cache/                                   session images and export records; safe to delete
+```
+
+- **Save material** (`Ctrl+S`) asks for a name and a **category**: click a suggestion or type any name (a new name
+  makes a new sub-folder). The thumbnail is rendered at that moment. "Another folder…" saves anywhere.
+- A material file is a preset: `pbrgen generate -p <library>/materials/rock/cliff.json` works.
+- The presets in `presets/` appear as read-only **Examples**; saving one puts a copy in your library.
+- The app has its own file dialog (the same on every system), with thumbnails and a path field.
+
+**Panels and layouts.** Drag a border and the neighbours give way, one after the other, down to a minimum size. Drag
+a tab onto another tab bar to stack it, onto a side of a panel to split it, or onto the edge of the window to give it
+that whole side. **View > Layout** has *Default*, *Classic* (the arrangement before PBrokkR 1.0.0) and *Compare*, plus **Save
+layout as…**, **Manage layouts…**, **Import layout…** and **Export layout…**: a layout is a small JSON file in
+`<library>/layouts/`.
 
 ## Input kinds
 
@@ -268,12 +325,13 @@ highlighted; reset per parameter, per group or everything.
 
 ```
 pbrgen generate INPUT [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
-                [--kind height|photo|normal] [--size N] [--profile PROFILE] [--sheet]
+                [--kind height|photo|normal|procedural] [--size N] [--profile PROFILE] [--pack [KIND]] [--sheet]
 pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
 pbrgen params [--json] [--lang en|pt]
 pbrgen macros
 pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
-pbrgen serve [--port 8765] [--open]
+pbrgen serve [--port 8765] [--open] [--app] [--library DIR]
+pbrgen mcp [--library DIR]
 ```
 
 | Command | Does |
@@ -283,7 +341,8 @@ pbrgen serve [--port 8765] [--open]
 | `params` | every parameter with default, range, help, tip and affected maps; `--lang pt` for Portuguese, `--json` for tools |
 | `macros` | macro names, ranges and neutral values |
 | `preset new` | writes `presets/NAME.json` from defaults or `--from`, with `--set` / `--macro` applied; `--force` overwrites |
-| `serve` | starts the web app |
+| `serve` | starts the web app; `--app` opens it in its own window, `--library` sets the library folder for the session |
+| `mcp` | runs the MCP server on stdin / stdout for an AI agent (see [MCP server](#mcp-server-for-ai-agents)) |
 
 - `PRESET` is a path to a JSON file or the name of one in `presets/` (`photo_rock` = `presets/photo_rock.json`).
 - `--set KEY=VALUE`: any parameter; booleans as `true/false`, `on/off`, `yes/no` or `1/0`, lists as comma-separated
@@ -291,6 +350,8 @@ pbrgen serve [--port 8765] [--open]
 - `--kind` is a shortcut for `--set input_kind=...`, `--size` for `--set resize=...`, `--profile` for
   `--set export_profile=...` (`standalone`, `unity_urp`, `unity_hdrp`, `unreal`, `godot`; see
   [Engine export profiles](#engine-export-profiles)).
+- `--pack [KIND]` also writes `<prefix>.pbrpack` (`generic` by default, `bark`, `leaf`, `ground`); see
+  [Texture pack](#texture-pack-for-askrgarden).
 - **Order**: defaults, then the preset, then `--set`, then `--macro`, then `--set` again. An explicit `--set` always
   wins over a macro, and the macros see the final input kind.
 - **Exit codes**: 0 success, 1 a run failed, 2 bad usage (unknown key, bad value, missing input or preset).
@@ -468,6 +529,28 @@ Engine notes:
   importer converts 16-bit PNGs to 8 bits per channel, so the Godot profile writes the height as a 32-bit float
   OpenEXR (channel R), which it imports at full precision.
 
+## Texture pack for AskrGarden
+
+`texpack_enabled` (the "Texture pack" block of the Export panel, or `--pack [KIND]`) also writes
+`<prefix>.pbrpack`: one zip with the manifest, the PNG maps and a small `pbrpack.json`. AskrGarden (the tree
+generator, sibling project) imports it into a PBR Material node in one step.
+
+```powershell
+.\pbrgen.cmd generate --kind procedural -p proc_ropes --pack bark -o out\bark
+```
+
+| Parameter | Meaning |
+| --- | --- |
+| `texpack_enabled` | write the pack |
+| `texpack_kind` | `generic`, `bark`, `leaf` (cut-out, two-sided), `ground`: the importer's material defaults |
+| `texpack_name` | material and folder name; empty = the output prefix |
+| `texpack_alpha_mode`, `texpack_alpha_cutoff`, `texpack_double_sided` | override what the kind says |
+| `texpack_atlas` | leaf atlas regions: `u0, v0, u1, v1` rectangles separated by `;` |
+| `texpack_translucency` | light through the material (leaves), 0..1 |
+
+The writer is deterministic (same parameters, same bytes) and a pack holds PNGs only: not with the Godot profile or
+an EXR height. Format: [`knowledge/product/texture-pack.md`](knowledge/product/texture-pack.md).
+
 ## Using the maps in Unity
 
 - **Shortcut**: `--profile unity_urp` or `--profile unity_hdrp` writes the Lit set with its import notes (see
@@ -481,6 +564,52 @@ Engine notes:
 - **Heights are 16-bit.** Import `_Height.png` with sRGB off; for parallax or displacement keep it uncompressed or
   use a high-precision format (8 bits terrace smooth slopes).
 - Data maps (AO, curvature, cavity, roughness, mask) are linear: sRGB off. The albedo is sRGB.
+
+## MCP server for AI agents
+
+`pbrgen mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) server over stdio (standard library
+only). It gives an agent twelve tools, each documented in its own description: `generate`, `batch`, `preview`
+(returns a picture, writes nothing), `list_params`, `describe_param`, `list_presets`, `get_preset`, `list_macros`,
+`list_profiles`, `get_library`, `list_materials`, `save_material`. `generate` writes the same bytes as the command
+line.
+
+What every agent needs (replace the folder with yours):
+
+```json
+{
+  "mcpServers": {
+    "pbrokkr": {
+      "command": "C:\\Tools\\PBRGenerator\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "pbrgen", "mcp"],
+      "env": { "PYTHONPATH": "C:\\Tools\\PBRGenerator" }
+    }
+  }
+}
+```
+
+```powershell
+claude mcp add pbrokkr --env PYTHONPATH=C:\Tools\PBRGenerator -- C:\Tools\PBRGenerator\.venv\Scripts\python.exe -m pbrgen mcp
+```
+
+Step-by-step pages for Claude Code and Claude Desktop, Codex, OpenCode, Cursor and Grok Build, Antigravity and any
+stdio client, plus the tool reference: [`docs/site/mcp/`](docs/site/mcp/index.md).
+
+## Documentation site
+
+[`docs/site/`](docs/site/) is a VitePress site, in English and Brazilian Portuguese, that explains every feature
+with screenshots and side-by-side comparisons: guide, input kinds, maps, simple and advanced modes, export, engine
+profiles, texture pack, CLI, parameters, Python API and MCP.
+
+```powershell
+cd docs\site
+$env:npm_config_cache = "$PWD\..\..\.cache\npm"
+npm install                 # once; about 100 MB in docs/site/node_modules, nothing global
+npm run docs:dev            # live preview on http://localhost:5173
+npm run docs:build          # static site in docs/site/.vitepress/dist
+```
+
+The parameter, CLI and MCP tool references are generated from the code
+(`.venv\Scripts\python scripts\docs_reference.py`); the comparison images by `scripts\docs_images.py`.
 
 ## Python API
 
@@ -523,10 +652,16 @@ pbrgen/
   param_help.py        Portuguese help, tips in both languages, affected maps
   macros.py            simple-mode macros (mirrored by web/macros.js)
   cli.py               command line
+  library.py           user library: materials, categories, layouts, settings
+  thumbnail.py         material thumbnails
+  pack.py              .pbrpack texture packs (AskrGarden)
+  mcp_server.py        MCP server over stdio (pbrgen mcp)
   server.py            local JSON API (stdlib http.server, 127.0.0.1) + static files
   sheet.py, synthetic.py  contact sheets, synthetic test heights
 presets/               JSON presets
-web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/
+web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/,
+                       shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, api.js (the desktop shell)
+docs/site/             VitePress user documentation (en + pt-BR)
 tests/                 pytest suites, macro fixture, Node parity check
 scripts/               UI smoke test, screenshots, validation sheets
 knowledge/             agent and product docs, change records, roadmap
@@ -544,11 +679,12 @@ Web API (all local):
 | `GET /api/params` | schema and help of every parameter |
 | `GET /api/profiles` | export profiles: pt / en labels and summaries, fixed normal convention, files |
 | `GET /api/presets`, `GET /api/presets/<name>` | list / read presets |
-| `POST /api/presets/<name>[?overwrite=1]` | save a preset |
 | `POST /api/upload` | raw image bytes + `X-Filename` -> id, size, channels, guessed kind |
 | `GET /api/uploads/<id>` | info of an earlier upload in this server session |
 | `POST /api/run` | preview maps as PNG data URLs, timings, seam metrics, input warnings, planned file names |
-| `POST /api/export` | full resolution into `out/app/exports/<prefix>/` (maps, manifest, import notes, params), warnings |
+| `POST /api/export` | full resolution into the chosen folder, default `<library>/exports/<prefix>/` (maps, manifest, import notes, params, optional pack), warnings |
+| `POST /api/export/status` | whether the last export still matches the parameters (the export button's state) |
+| `/api/settings`, `/api/library`, `/api/materials/save`, `/api/materials/open`, `/api/thumb`, `/api/browse`, `/api/open-image`, `/api/reveal`, `/api/layouts*` | library, materials, thumbnails, file dialog, layouts: [`knowledge/product/library.md`](knowledge/product/library.md) |
 
 More detail: [`knowledge/product/architecture.md`](knowledge/product/architecture.md) and
 [`knowledge/product/pipeline-and-maps.md`](knowledge/product/pipeline-and-maps.md).
@@ -561,15 +697,20 @@ More detail: [`knowledge/product/architecture.md`](knowledge/product/architectur
 .venv\Scripts\python scripts\app_screenshots.py  # refreshes the UI screenshots
 ```
 
-- `tests/test_server.py` checks that a web export and `pbrgen generate` write the same bytes.
+- Browser scripts run **one at a time** (they share a lock file and kill their browser's process tree when done).
+- `tests/test_server.py` checks that a web export and `pbrgen generate` write the same bytes; `tests/test_mcp.py`
+  does the same for the MCP `generate` tool; `tests/test_pack.py` for the texture pack; `tests/test_library.py`,
+  `tests/test_layout_js.py` and `tests/test_docs.py` cover the library, the dock layout and the documentation site.
 - `tests/test_macros.py` checks `pbrgen/macros.py` against `tests/fixtures/macro_cases.json`, and `web/macros.js`
   through Node when Node is installed (`tests/js/check_macros.mjs`). Rebuild the fixture with
   `scripts/make_macro_fixture.py` after changing a macro. It also checks that every parameter has help in both
   languages.
 - The UI smoke test checks the first preview; `macros.js` in the browser against the Python fixture; two simple-mode
   controls firing a run and changing the viewport or the roughness map; "see in advanced"; the search; a help
-  popover; an advanced slider; the mesh switch; Shift + drag light; preset save; export; no horizontal scroll at
-  1280 px; the language switch.
+  popover; an advanced slider; the mesh switch; Shift + drag light; the save dialog (category, thumbnail); export into
+  the library and the button going disabled; the texture pack; the menu, the palette and the layouts (a border
+  dragged with the mouse, a tab docked on an edge, a layout saved by name); no horizontal scroll at 1280 px; the
+  language switch (24 checks).
 - `scripts/validate_step1.py`, `validate_step2.py`, `foam_compare.py` and `foam_variants.py` rebuild comparison
   sheets in `out/`. They and the UI scripts read sample textures from the Driver2Driving project: by default a
   sibling checkout at `../Driver2Driving/Driver2Driving`, or the folder in `PBRGEN_D2D_ROOT`. The pytest suite needs
@@ -583,8 +724,8 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
   shadows give wrong relief. Check it in the viewport, and use a real height or a normal map when you have one.
 - The input-kind guess is a simple colour test (grey, blue-violet around (0.5, 0.5, 1), else photo). A tinted height
   map or a very flat photo can be guessed wrong: the card is one click away.
-- The web app keeps its upload index in memory. After a restart, an old `?upload=<id>` link answers 404: upload
-  again.
+- The web app keeps its upload index in memory. After a restart, an old `?upload=<id>` link answers 404: open the
+  image again. A saved material keeps its own copy of the input and reopens after a restart.
 - One run at a time: a 2048 px export blocks the preview for about 5 s.
 - Preview and `resize` centre-crop to a square: rectangular inputs lose their sides.
 - Normal, packed and albedo PNGs are 8-bit; only the height (PNG16 or EXR) and the slope maps (16-bit RGB / RGBA)
@@ -594,6 +735,14 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
 - The UI smoke test drives the main controls, not every one of them.
 - Procedural layers share one parameter set per generator: two bubble layers with different radii are not
   possible yet.
+- There is no double-click program yet: the app starts from the launcher (`serve --app`). Packaging is the
+  roadmap item `desktop-app`.
+- PBrokkR is not published on the web; `web-publication` holds the design notes.
+- `pbrgen generate` reports no progress while it runs and cannot be cancelled cleanly (`cli-progress-and-cancel`).
+
+Delivered in PBrokkR 1.0.0 with named leftovers (see `knowledge/roadmap/recheck-in-future/`): the desktop shell and library
+(some dialogs not yet seen in a browser), the MCP server (not yet tried inside each agent), the texture pack (not yet
+imported in AskrGarden's editor) and the documentation site (not published).
 
 ## For contributors and agents
 

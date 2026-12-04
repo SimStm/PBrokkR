@@ -111,7 +111,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -226,7 +234,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -340,7 +356,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -459,7 +483,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -573,7 +605,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -695,7 +735,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -809,7 +857,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -928,7 +984,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -1042,7 +1106,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -1159,7 +1231,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -1273,7 +1353,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {},
    "macros": {
@@ -1389,7 +1477,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -1503,7 +1599,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {
     "input_kind": "photo"
@@ -1620,7 +1724,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -1734,7 +1846,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {
     "input_kind": "normal"
@@ -1851,7 +1971,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   },
   {
@@ -1965,7 +2093,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    },
    "overrides": {
     "input_kind": "photo",
@@ -2085,7 +2221,15 @@
     "pack_g": "ao",
     "pack_b": "1",
     "pack_a": "1-roughness",
-    "export_profile": "standalone"
+    "export_profile": "standalone",
+    "texpack_enabled": false,
+    "texpack_kind": "generic",
+    "texpack_name": "",
+    "texpack_alpha_mode": "auto",
+    "texpack_alpha_cutoff": 0.5,
+    "texpack_double_sided": "auto",
+    "texpack_atlas": "",
+    "texpack_translucency": 0.0
    }
   }
  ]

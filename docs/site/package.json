@@ -1,0 +1,17 @@
+{
+  "name": "pbrokkr-docs",
+  "private": true,
+  "description": "PBrokkR user documentation site (VitePress, en-US / pt-BR).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "check": "node scripts/check-locales.mjs",
+    "predocs:build": "npm run check",
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

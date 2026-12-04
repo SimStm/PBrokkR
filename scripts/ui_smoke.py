@@ -9,8 +9,12 @@ No extra packages: a minimal WebSocket client (standard library) talks CDP. Chec
   6. advanced mode: the search box filters the parameters; 7. a help popover opens with the Portuguese text;
   8. an advanced slider (normal strength) fires /api/run and changes the viewport;
   9. switching the mesh changes the viewport; 10. Shift + drag on the viewport moves the light;
- 11. "Salvar" writes a preset file; 12. "Exportar" writes the maps;
- 13. at 1280 px wide nothing scrolls sideways; 14. the language switch turns the UI to English.
+ 11. the save dialog (name + category) writes a material into the library, with its thumbnail and a card;
+ 12. "Exportar" writes the maps into <library>/exports/<prefix>, then is disabled until something changes;
+     engine profile, profile thumbnails, texture pack (.pbrpack) and the procedural card;
+ 13. the shell: menu bar, command palette, layout presets, a border that pushes its neighbours, a tab docked on a
+     window edge, a layout saved by name; 14. at 1280 px wide nothing scrolls sideways;
+ 15. the language switch turns the UI to English.
 The server runs in-process with temporary presets and output folders. A screenshot after the interaction goes to
 out/app/screenshots/ui_smoke.png. Exit code 0 when every check passes.
 
@@ -41,6 +45,56 @@ PHOTO = os.path.join(D2D, "Assets", "ArcadeWeatherPhysics", "Samples", "Demo", "
                      "AWPReef_Rock_Source.png")
 BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
+
+
+LOCK = os.path.join(tempfile.gettempdir(), "pbrgen-ui-browser.lock")
+
+
+def stop_browser(process):
+    """Ends the browser and every child process it started. terminate() alone ends only the first process on
+    Windows: the renderer / GPU children of a headless Edge stayed alive and piled up run after run."""
+    if process.poll() is None:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            process.terminate()
+        try:
+            process.wait(10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+
+def pid_alive(pid):
+    if sys.platform == "win32":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True, check=False)
+        return str(pid) in out.stdout
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def take_lock():
+    """One browser-driving script at a time (this one or app_screenshots.py): False when another one is running."""
+    try:
+        with open(LOCK, encoding="utf-8") as fh:
+            other = int(fh.read().strip() or 0)
+        if other and other != os.getpid() and pid_alive(other):
+            return False
+    except (OSError, ValueError):
+        pass
+    with open(LOCK, "w", encoding="utf-8") as fh:
+        fh.write(str(os.getpid()))
+    return True
+
+
+def release_lock():
+    try:
+        os.remove(LOCK)
+    except OSError:
+        pass
 
 
 class WebSocket:
@@ -130,7 +184,8 @@ class Page:
             if self.eval(expression):
                 return
             time.sleep(0.2)
-        raise TimeoutError(f"timed out waiting for {what or expression}")
+        shown = self.eval("(document.getElementById('error') || {}).textContent || ''")
+        raise TimeoutError(f"timed out waiting for {what or expression}" + (f" (the page shows: {shown})" if shown else ""))
 
     def mouse(self, kind, x, y, modifiers=0, buttons=0, button="none"):
         self.call("Input.dispatchMouseEvent", type=kind, x=x, y=y, modifiers=modifiers, button=button,
@@ -150,6 +205,9 @@ def main():
     browser = next((b for b in BROWSERS if os.path.isfile(b)), None)
     if not browser:
         print("no Edge or Chrome found")
+        return 1
+    if not take_lock():
+        print("another UI script is driving a browser: wait for it to finish (one browser at a time)")
         return 1
     tmp = tempfile.mkdtemp(prefix="pbrgen-ui-")
     presets = os.path.join(tmp, "presets")
@@ -293,24 +351,40 @@ def main():
         check("shift + drag moves the light", after != before and after_light != after_mesh,
               f"azimuth/elevation {before} -> {after}")
 
-        # 5. Save a preset through the preset box.
-        page.eval("(() => { document.getElementById('preset-name').value = 'ui_smoke'; "
-                  "document.getElementById('preset-save').click(); })()")
-        preset_path = os.path.join(presets, "ui_smoke.json")
-        page.wait("[...document.getElementById('preset-list').options].some(o => o.value === 'ui_smoke')", 30,
-                  "preset list refresh")
-        saved = json.load(open(preset_path, encoding="utf-8")) if os.path.isfile(preset_path) else {}
-        check("save preset via the UI", saved.get("normal_strength") == 14.0 and "output_prefix" not in saved,
-              f"{preset_path} normal_strength={saved.get('normal_strength')}")
+        # 5. Save the material through the save dialog: a name and a category (a folder of the library).
+        library = os.path.join(tmp, "app", "library")
+        page.eval("(window.pbrgen.workspace.saveMaterialAs(), 1)")
+        page.wait("!!document.getElementById('save-category')", 30, "save dialog")
+        chips = page.eval("document.querySelectorAll('#save-dialog .cat-chip').length")
+        page.eval("""(() => { const n = document.getElementById('save-name'); n.value = 'ui_smoke';
+            n.dispatchEvent(new Event('input')); const c = document.getElementById('save-category'); c.value = 'rock';
+            c.dispatchEvent(new Event('input')); })()""")
+        where = page.eval("document.querySelector('#save-dialog .path').textContent")
+        page.eval("document.getElementById('save-go').click()")
+        page.wait("!!document.querySelector('.lib-card[data-path$=\"rock/ui_smoke.json\"] img')", 60, "library card")
+        page.wait("(() => { const i = document.querySelector('.lib-card[data-path$=\"rock/ui_smoke.json\"] img'); "
+                  "return i && i.complete && i.naturalWidth > 0; })()", 60, "material thumbnail")
+        material_path = os.path.join(library, "materials", "rock", "ui_smoke.json")
+        saved = json.load(open(material_path, encoding="utf-8")) if os.path.isfile(material_path) else {}
+        thumbs_on_disk = [f for _, _, names in os.walk(os.path.join(library, "thumbnails")) for f in names]
+        check("save dialog writes the material into its category, with a thumbnail",
+              saved.get("normal_strength") == 14.0 and saved.get("$material", {}).get("name") == "ui_smoke"
+              and where.endswith("materials/rock/ui_smoke.json") and chips >= 5 and bool(thumbs_on_disk)
+              and page.eval("document.title").startswith("ui_smoke"),
+              f"{material_path}, {chips} category suggestions, thumbnails {thumbs_on_disk}")
 
         # 6. Export.
         page.eval("document.getElementById('export').click()")
         page.wait("document.getElementById('export-result').textContent.includes('→')", 120, "export")
-        export_dir = os.path.join(tmp, "app", "exports", info["stem"])
+        export_dir = os.path.join(library, "exports", info["stem"])
         files = sorted(os.listdir(export_dir)) if os.path.isdir(export_dir) else []
         expected = {f"{info['stem']}_{s}.png" for s in ("Height", "Normal", "AO", "Roughness", "MaskMap", "Albedo")}
         check("export writes the maps", expected <= set(files) and f"{info['stem']}_params.json" in files,
               f"{len(files)} files in {export_dir}")
+        page.wait("window.pbrgen.state.exportFresh === true", 30, "export marked fresh")
+        check("nothing changed since the export: the export buttons are disabled",
+              page.eval("document.getElementById('export').disabled && document.getElementById('export-go').disabled "
+                        "&& !document.getElementById('export-fresh').hidden"))
 
         # 6b. Engine profile: the select lists the engine's files, locks the convention, and the export writes them.
         page.eval("(() => { const s = document.getElementById('export-profile'); s.value = 'unreal'; "
@@ -319,6 +393,7 @@ def main():
         listed = page.eval("[...document.getElementById('export-files').children].map(li => li.textContent)")
         locked = page.eval("document.getElementById('export-convention').disabled && "
                            "document.getElementById('export-convention').value === 'directx'")
+        page.wait("!document.getElementById('export').disabled", 30, "export enabled again after a change")
         page.eval("document.getElementById('export').click()")
         stem = info["stem"]
         page.wait(f"document.getElementById('export-result').textContent.includes('T_{stem}_ORM.png')", 120,
@@ -339,6 +414,19 @@ def main():
               thumbs == [f"T_{stem}_{s}.png" for s in ("BC", "N", "ORM", "H")] and "height" in back, f"{thumbs}")
         page.eval("(() => { const s = document.getElementById('export-profile'); s.value = 'standalone'; "
                   "s.dispatchEvent(new Event('change')); })()")
+
+        # 6c2. Texture pack: the labelled field (with its help from /api/params) adds <prefix>.pbrpack to the export.
+        page.wait("!document.getElementById('export').disabled", 30, "export enabled after the profile change")
+        page.eval("document.getElementById('field-texpack_enabled').click()")
+        page.wait("document.getElementById('export-files').textContent.includes('.pbrpack')", 30, "pack in the list")
+        page.eval("document.querySelector('.field-row[data-key=texpack_kind] .help-btn').click()")
+        pack_help = page.eval("(document.querySelector('.field-row[data-key=texpack_kind] + .help') || {}).textContent || ''")
+        page.eval("document.getElementById('export-go').click()")
+        page.wait(f"document.getElementById('export-result').textContent.includes('{stem}.pbrpack')", 120, "pack export")
+        check("texture pack: explained field, listed and exported",
+              os.path.isfile(os.path.join(export_dir, f"{stem}.pbrpack")) and len(pack_help) > 40,
+              f"help '{pack_help[:60]}'")
+        page.eval("document.getElementById('field-texpack_enabled').click()")
 
         # 6d. Procedural card: generates without an upload; a new seed gives another height.
         runs = page.eval("window.pbrgen.done")
@@ -361,7 +449,74 @@ def main():
         page.eval("document.querySelector('#kind-cards [data-kind=photo]').click()")
         page.wait(f"window.pbrgen.done > {runs}", 120, "back to the photo")
 
-        # 13. 1280 px wide: no horizontal scroll.
+        # 13. The shell: menus, palette, layouts, borders, edge docking.
+        menus = page.eval("[...document.querySelectorAll('#menubar .menu-button')].map(b => b.textContent)")
+        page.eval("document.querySelector('#menubar .menu-button').click()")
+        items = page.eval("[...document.querySelectorAll('.menu-popup .menu-item')].map(i => i.dataset.command)")
+        page.eval("window.pbrgen.workspace.shell.closeMenu()")
+        page.eval("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'k', ctrlKey: true, bubbles: true}))")
+        page.wait("!!document.getElementById('palette')", 10, "command palette")
+        page.eval("""(() => { const i = document.querySelector('#palette input'); i.value = 'classic';
+            i.dispatchEvent(new Event('input')); })()""")
+        found = page.eval("[...document.querySelectorAll('#palette .palette-item')].map(i => i.dataset.command)")
+        groups_before = page.eval("document.querySelectorAll('.dock-group').length")
+        page.eval("document.querySelector('#palette .palette-item').click()")
+        page.wait("!document.getElementById('palette')", 10, "palette closed")
+        groups_classic = page.eval("document.querySelectorAll('.dock-group').length")
+        check("menu bar, command palette and layout presets",
+              len(menus) == 4 and "openImage" in items and "save" in items and found == ["layout.classic"]
+              and groups_before == 4 and groups_classic == 6,
+              f"menus {menus}, palette 'classic' -> {found}, tab groups {groups_before} -> {groups_classic}")
+        page.eval("window.pbrgen.workspace.shell.run('layout.default')")
+
+        cells = ("[...document.querySelector('#dock > .dock-split').children]"
+                 ".filter(e => e.classList.contains('dock-cell')).map(c => Math.round(c.getBoundingClientRect().width))")
+        before = page.eval(cells)
+        gx, gy = page.eval("(() => { const r = document.querySelector('#dock > .dock-split > .dock-gutter')"
+                           ".getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        page.mouse("mouseMoved", gx, gy)
+        page.mouse("mousePressed", gx, gy, buttons=1, button="left")
+        for step in range(1, 21):
+            page.mouse("mouseMoved", gx + step * 60, gy, buttons=1, button="left")
+        page.mouse("mouseReleased", gx + 1200, gy, button="left")
+        pushed = page.eval(cells)
+        total = sum(pushed)
+        check("a dragged border pushes the neighbouring panels (none below 8%)",
+              pushed[0] > before[0] and pushed[1] < before[1] and pushed[2] < before[2]
+              and min(pushed) >= 0.075 * total, f"{before} -> {pushed}")
+        page.eval("window.pbrgen.workspace.shell.run('layout.default')")
+
+        tx, ty = page.eval("(() => { const r = document.querySelector('.dock-tab[data-panel=maps]')"
+                           ".getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()")
+        dock_box = page.eval("(() => { const r = document.getElementById('dock').getBoundingClientRect(); "
+                             "return [r.left, r.top, r.width, r.height]; })()")
+        page.mouse("mouseMoved", tx, ty)
+        page.mouse("mousePressed", tx, ty, buttons=1, button="left")
+        for step in range(1, 11):
+            page.mouse("mouseMoved", tx + (dock_box[0] + 4 - tx) * step / 10, ty + (dock_box[1] + dock_box[3] / 2 - ty) * step / 10,
+                       buttons=1, button="left")
+        highlighted = page.eval("(() => { const h = document.querySelector('.dock-drop'); const r = h.getBoundingClientRect(); "
+                                "return h.hidden ? null : [Math.round(r.height), Math.round(r.left)]; })()")
+        page.mouse("mouseReleased", dock_box[0] + 4, dock_box[1] + dock_box[3] / 2, button="left")
+        maps_box = page.eval("(() => { const r = document.querySelector('.dock-tab[data-panel=maps]').closest('.dock-group')"
+                             ".getBoundingClientRect(); return [Math.round(r.left), Math.round(r.height)]; })()")
+        check("a tab dropped on the left window edge takes the whole side",
+              maps_box[0] == round(dock_box[0]) and abs(maps_box[1] - dock_box[3]) <= 1
+              and highlighted and abs(highlighted[0] - dock_box[3]) <= 2, f"highlight {highlighted}, maps group {maps_box}")
+
+        page.eval("window.pbrgen.workspace.shell.run('layoutSave')")
+        page.wait("!!document.querySelector('dialog.dlg input')", 10, "layout name prompt")
+        page.eval("(() => { document.querySelector('dialog.dlg input').value = 'smoke'; "
+                  "document.querySelector('dialog.dlg button.primary').click(); })()")
+        layout_path = os.path.join(library, "layouts", "smoke.json")
+        page.wait("window.pbrgen.workspace.savedLayouts.some(l => l.name === 'smoke')", 30, "saved layout listed")
+        layout_file = json.load(open(layout_path, encoding="utf-8")) if os.path.isfile(layout_path) else {}
+        page.eval("window.pbrgen.workspace.shell.run('layout.default')")
+        check("a layout saved by name is a JSON file in the library",
+              layout_file.get("format") == "pbrgen-layout" and layout_file.get("layout", {}).get("kind") == "split",
+              layout_path)
+
+        # 14. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
         page.eval("new Promise(r => setTimeout(r, 300))")
         widths = page.eval("[document.documentElement.scrollWidth, document.documentElement.clientWidth, "
@@ -370,7 +525,7 @@ def main():
         check("1280 px wide: no horizontal scroll", widths[0] <= widths[1] and widths[2] <= widths[3],
               f"page {widths[0]}/{widths[1]}, top bar {widths[2]}/{widths[3]}")
 
-        # 14. Language switch.
+        # 15. Language switch.
         page.eval("document.querySelector('#lang-switch [data-lang=en]').click()")
         title = page.eval("document.querySelector('#step-adjust h2').textContent")
         help_en = page.eval("document.querySelector('.control[data-key=normal_strength] .help').textContent")
@@ -386,13 +541,10 @@ def main():
         errors = page.eval("document.getElementById('error').hidden ? '' : document.getElementById('error').textContent")
         check("no error shown in the UI", not errors, errors)
     finally:
-        process.terminate()
-        try:
-            process.wait(10)
-        except subprocess.TimeoutExpired:
-            process.kill()
+        stop_browser(process)
         httpd.shutdown()
         shutil.rmtree(tmp, ignore_errors=True)
+        release_lock()
     print(f"{sum(results)}/{len(results)} checks passed")
     return 0 if results and all(results) else 1
 

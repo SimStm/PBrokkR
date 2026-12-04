@@ -9,6 +9,8 @@ from dataclasses import MISSING, asdict, dataclass, field, fields
 from .param_help import AFFECTS, AFFECTS_BY_GROUP, HELP
 from .profiles import PROFILE_KEYS
 
+TEXPACK_KINDS = ("generic", "bark", "leaf", "ground")
+
 
 def _p(default, doc, choices=None):
     metadata = {"doc": doc}
@@ -209,6 +211,26 @@ class Params:
                                            "with its channel packing, normal convention, 16-bit height, a manifest "
                                            "and import notes.", PROFILE_KEYS)
 
+    # Texture pack (.pbrpack, pbrgen/pack.py) ------------------------------------------------------------------
+    texpack_enabled: bool = _p(False, "Also write <prefix>.pbrpack: one file (a zip of the manifest, the PNG maps "
+                                      "and a small descriptor) that AskrGarden imports into a PBR Material node in "
+                                      "one step.")
+    texpack_kind: str = _p("generic", "What the set is for. It only chooses the material defaults the importer "
+                                      "applies: bark and ground opaque and one-sided; leaf cut-out (mask, cutoff "
+                                      "0.5) and two-sided; generic sets nothing.", TEXPACK_KINDS)
+    texpack_name: str = _p("", "Name of the material and of the folder the pack unpacks into (letters, digits, "
+                               "'.', '_', '-'). Empty = the output prefix.")
+    texpack_alpha_mode: str = _p("auto", "Alpha of the material: opaque, mask (cut-out by the albedo's alpha) or "
+                                         "auto (what the kind says).", ("auto", "opaque", "mask"))
+    texpack_alpha_cutoff: float = _p(0.5, "Alpha below this is cut away when the alpha mode is mask (0..1).")
+    texpack_double_sided: str = _p("auto", "Render both faces: on, off or auto (what the kind says).",
+                                   ("auto", "on", "off"))
+    texpack_atlas: str = _p("", "Leaf atlas regions: 'u0, v0, u1, v1' rectangles inside 0..1 separated by ';' (v "
+                                "down as in glTF, the leaf base at v1), e.g. '0,0,0.5,1; 0.5,0,1,1'. Empty = the "
+                                "whole texture is one leaf.")
+    texpack_translucency: float = _p(0.0, "How much light passes through the material (leaves), 0..1. 0 = not "
+                                          "written.")
+
     # ---------------------------------------------------------------------------------------------------------------
     def validate(self):
         for f in fields(self):
@@ -247,6 +269,11 @@ class Params:
             raise ValueError("height_dequantize_blur must be >= 0")
         if self.roughness_min > self.roughness_max:
             raise ValueError("roughness_min must not exceed roughness_max")
+        if not 0.0 <= self.texpack_alpha_cutoff <= 1.0 or not 0.0 <= self.texpack_translucency <= 1.0:
+            raise ValueError("texpack_alpha_cutoff and texpack_translucency must be in [0, 1]")
+        if self.texpack_enabled:
+            from . import pack  # PackError is a ValueError: bad name, bad atlas, non-PNG maps
+            pack.check(self)
         return self
 
     def physical(self):
@@ -335,6 +362,7 @@ GROUPS = (
     ("Mask", ("mask_",)),
     ("Pack", ("metallic", "pack_")),
     ("Export", ("export_",)),
+    ("Texture pack", ("texpack_",)),
 )
 
 # Suggested slider ranges (min, max, step) for numeric parameters. Values outside are still accepted.
@@ -369,6 +397,7 @@ RANGES = {
     "mask_coverage": (0.0, 1.0, 0.01), "mask_softness": (0.001, 0.2, 0.001), "metallic": (0.0, 1.0, 0.01),
     "tile_size_m": (0.0, 20.0, 0.1), "height_range_m": (0.0, 1.0, 0.005), "tone_height_weight": (0.0, 1.0, 0.05),
     "tone_band_weight": (0.0, 1.0, 0.05), "tone_grain_weight": (0.0, 1.0, 0.05), "slope_scale": (0.0, 200.0, 1.0),
+    "texpack_alpha_cutoff": (0.0, 1.0, 0.01), "texpack_translucency": (0.0, 1.0, 0.01),
 }
 
 

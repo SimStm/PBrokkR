@@ -11,7 +11,7 @@ from dataclasses import fields
 
 import numpy as np
 
-from . import derive, diagnostics, exr, filters, height_from_photo, io, manifest, procedural, profiles, seamless
+from . import derive, diagnostics, exr, filters, height_from_photo, io, manifest, pack, procedural, profiles, seamless
 from .params import Params, save_json
 
 # Output file suffix per map name. Order is the write order.
@@ -311,15 +311,17 @@ def write_outputs(maps, out_dir, params):
 def planned_files(maps, params):
     """The file names an export of these maps writes, in order (the web UI lists them before exporting)."""
     names = [row["file"] for row, _ in profiles.outputs(maps, params, build=False)]
-    return names + [manifest.manifest_name(params), profiles.notes_name(params),
-                    f"{params.output_prefix}_params.json"]
+    names += [manifest.manifest_name(params), profiles.notes_name(params), f"{params.output_prefix}_params.json"]
+    return names + ([pack.file_name(params)] if params.texpack_enabled else [])
 
 
 def export(maps, out_dir, params):
     """write_outputs plus <prefix>_params.json (itself a preset, with "$output" notes). The CLI and the web export
-    both end here, so they write the same files."""
+    both end here, so they write the same files. With texpack_enabled, also <prefix>.pbrpack (pbrgen/pack.py)."""
     written = write_outputs(maps, out_dir, params)
     written["params"] = os.path.join(out_dir, f"{params.output_prefix}_params.json")
     save_json(params, written["params"],
               manifest.params_meta(params, profiles.output_convention(params), params.export_profile))
+    if params.texpack_enabled:
+        written["texpack"] = pack.write(written["manifest"], params)
     return written

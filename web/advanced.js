@@ -2,7 +2,7 @@
 // (what it does, which maps it affects, typical range, tip, default) built from /api/params.
 import { language, t } from "./i18n.js";
 
-const PREFIX = /^(input|seam|photo|height|normal|ao|curvature|cavity|roughness|mask|pack|proc|tone|slope|export)_/;
+const PREFIX = /^(input|seam|photo|height|normal|ao|curvature|cavity|roughness|mask|pack|proc|tone|slope|export|texpack)_/;
 // Groups open by default for each input kind; Photo is hidden unless the input is a photo, Procedural unless it is
 // procedural (which has no input and no seam pass).
 const OPEN_BY_KIND = {

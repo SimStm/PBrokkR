@@ -18,6 +18,17 @@ tags: [product, tests]
 The scripts that read Driver2Driving sample textures use `PBRGEN_D2D_ROOT` (default: sibling checkout
 `../Driver2Driving/Driver2Driving`). The pytest suite needs no external files.
 
+## Added in PBrokkR 1.0.0
+
+- `tests/test_pack.py`, `tests/test_library.py`, `tests/test_mcp.py`, `tests/test_layout_js.py` (Node:
+  `tests/js/check_layout.mjs`), `tests/test_docs.py` (generated reference pages, locale parity, images exist).
+- `scripts/ui_smoke.py`: 24 checks (save dialog with category and thumbnail, export folder under the library, export
+  button disabled when fresh, texture pack, menu, palette, layout presets, border drag, edge docking, saved layout).
+- `scripts/docs_images.py`: comparison images for the docs site (no browser).
+- **One browser at a time**: `ui_smoke.py` and `app_screenshots.py` share a lock file and kill the whole browser
+  process tree when they finish (rule `browser-tests.md`).
+- Tests never touch the user's real library: servers are made with `out_root` or `library` + `config_dir`.
+
 ## Known gaps
 
 - The UI smoke test drives the main controls, not every one (roadmap `ui-smoke-coverage`).

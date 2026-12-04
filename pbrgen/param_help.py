@@ -327,6 +327,39 @@ HELP = {
                        "<prefixo>_IMPORT_NOTES.md diz como importar.",
                        "Going straight into an engine? Pick it: names, channels and the normal's green come out "
                        "right, and <prefix>_IMPORT_NOTES.md says how to import."),
+    "texpack_enabled": ("Também grava <prefixo>.pbrpack: um arquivo só (um zip com o manifesto, os mapas PNG e um "
+                        "descritor pequeno) que o AskrGarden importa num node PBR Material de uma vez.",
+                        "Ligue quando a textura vai para uma árvore, arbusto ou chão do AskrGarden: lá é só "
+                        "'Importar pacote de texturas'.",
+                        "Turn it on when the texture goes to an AskrGarden tree, bush or ground: there it is just "
+                        "'Import texture pack'."),
+    "texpack_kind": ("Para que serve o conjunto. Só escolhe os padrões de material que o importador aplica: casca "
+                     "(bark) e chão (ground) opacos e de uma face; folha (leaf) recortada (mask, corte 0,5) e de "
+                     "duas faces; generic não define nada.",
+                     "Casca de árvore: bark. Folhas com fundo transparente: leaf.",
+                     "Tree bark: bark. Leaves on a transparent background: leaf."),
+    "texpack_name": ("Nome do material e da pasta onde o pacote é aberto (letras, dígitos, '.', '_', '-'). Vazio = "
+                     "o prefixo dos arquivos.",
+                     "Deixe vazio, a não ser que o material deva ter outro nome que os arquivos.",
+                     "Leave it empty unless the material should be named differently from the files."),
+    "texpack_alpha_mode": ("Alfa do material: opaque (opaco), mask (recortado pelo alfa do albedo) ou auto (o que "
+                           "o tipo do pacote diz).",
+                           "auto serve quase sempre; force mask numa folha marcada como generic.",
+                           "auto is right nearly always; force mask on a leaf marked as generic."),
+    "texpack_alpha_cutoff": ("Alfa abaixo deste valor é recortado quando o modo de alfa é mask (0..1).",
+                             "0,5 é o usual; baixe para folhas finas que somem de longe.",
+                             "0.5 is usual; lower it for thin leaves that vanish at a distance."),
+    "texpack_double_sided": ("Renderiza as duas faces: on (sim), off (não) ou auto (o que o tipo do pacote diz).",
+                             "Folhas e panos: on. Casca e chão: off.",
+                             "Leaves and cloth: on. Bark and ground: off."),
+    "texpack_atlas": ("Regiões do atlas de folhas: retângulos 'u0, v0, u1, v1' dentro de 0..1 separados por ';' (v "
+                      "para baixo como no glTF, a base da folha em v1), por exemplo '0,0,0.5,1; 0.5,0,1,1'. Vazio = "
+                      "a textura inteira é uma folha.",
+                      "Só para texturas com várias folhas lado a lado.",
+                      "Only for textures with several leaves side by side."),
+    "texpack_translucency": ("Quanto de luz atravessa o material (folhas), 0..1. 0 = não é gravado.",
+                             "De 0,3 a 0,6 dá o brilho de folha contra o sol.",
+                             "0.3 to 0.6 gives the glow of a leaf against the sun."),
 }
 
 # Which output maps a parameter changes (UI chips). Names match pipeline map names, plus "files".
@@ -338,6 +371,7 @@ AFFECTS_BY_GROUP = {
     "Mask": ("mask",), "Pack": ("packed",), "Procedural": HEIGHT_CHAIN, "Physical": ("normal", "slope"),
     "Tone": ("tone", "packed"),
     "Slope": ("slope",),
+    "Texture pack": ("files",),
 }
 AFFECTS = {
     "reference_size": HEIGHT_CHAIN, "resize": HEIGHT_CHAIN + ("albedo",), "output_prefix": ("files",),

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>pbrgen</title>
+  <title>PBrokkR</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236aa9ff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
@@ -12,9 +12,13 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="logo"><span class="logo-mark"></span>pbrgen</div>
+    <div class="logo"><span class="logo-mark"></span><span class="logo-text">PBrokkR</span></div>
+    <nav id="menubar" class="menubar"></nav>
     <div id="file-info" class="file-info" data-i18n="top.noFile"></div>
     <div class="spacer"></div>
+    <button id="palette-open" type="button" class="palette-open" data-i18n-title="top.paletteTitle">
+      <span data-i18n="top.palette"></span><kbd>Ctrl K</kbd>
+    </button>
     <div class="seg" id="mode-switch" role="group">
       <button type="button" data-mode="simple" data-i18n="top.simple"></button>
       <button type="button" data-mode="advanced" data-i18n="top.advanced"></button>
@@ -27,7 +31,17 @@
     <button id="export" type="button" class="primary" disabled data-i18n="top.export"></button>
   </header>
 
-  <aside id="controls" class="panel">
+  <div id="dock"></div>
+  <div id="error" class="error-toast" hidden></div>
+  <footer id="statusbar">
+    <span id="status-text" class="status-text"></span>
+    <span class="spacer"></span>
+    <button id="status-library" type="button" class="link" data-i18n-title="status.libraryTitle"></button>
+    <span id="status-version" class="muted"></span>
+  </footer>
+
+  <!-- Panel contents. web/dock.js moves each one into the tab group the layout puts it in. -->
+  <div id="panel-source" hidden>
     <section class="step" id="step-input">
       <h2><span class="num">1</span><span data-i18n="step.input"></span></h2>
       <div id="drop" class="drop" tabindex="0">
@@ -116,12 +130,12 @@
 
     <section class="step" id="step-export">
       <h2><span class="num">3</span><span data-i18n="step.export"></span></h2>
-      <label class="row"><span class="label" data-i18n="export.profile"></span>
+      <label class="row" data-help-key="export_profile"><span class="label" data-i18n="export.profile"></span>
         <select id="export-profile"></select>
       </label>
       <div id="export-profile-desc" class="muted small profile-desc"></div>
       <div id="export-by-profile" class="warn small" hidden data-i18n="export.byProfile"></div>
-      <label class="row"><span class="label" data-i18n="export.convention"></span>
+      <label class="row" data-help-key="normal_convention"><span class="label" data-i18n="export.convention"></span>
         <select id="export-convention">
           <option value="opengl" data-i18n="export.opengl"></option>
           <option value="directx" data-i18n="export.directx"></option>
@@ -129,46 +143,58 @@
       </label>
       <div class="label" data-i18n="export.maps"></div>
       <div id="export-maps" class="map-checks"></div>
-      <label class="row"><span class="label" data-i18n="export.size"></span>
+      <label class="row" data-help-key="resize"><span class="label" data-i18n="export.size"></span>
         <select id="export-size">
           <option value="0" data-i18n="export.original"></option>
           <option value="512">512 px</option><option value="1024">1024 px</option>
           <option value="2048">2048 px</option><option value="4096">4096 px</option>
         </select>
       </label>
-      <label class="row"><span class="label" data-i18n="export.bits"></span>
+      <label class="row" data-help-key="height_bits"><span class="label" data-i18n="export.bits"></span>
         <select id="export-bits"><option value="16">16</option><option value="8">8</option></select>
       </label>
-      <label class="row"><span class="label" data-i18n="export.heightFormat"></span>
+      <label class="row" data-help-key="height_format"><span class="label" data-i18n="export.heightFormat"></span>
         <select id="export-height-format">
           <option value="png">PNG</option><option value="exr_float">EXR float</option>
           <option value="exr_half">EXR half</option>
         </select>
       </label>
-      <label class="row"><span class="label" data-i18n="export.prefix"></span>
+      <label class="row" data-help-key="output_prefix"><span class="label" data-i18n="export.prefix"></span>
         <input id="export-prefix" type="text" spellcheck="false">
       </label>
+      <div class="label" data-i18n="export.dir"></div>
+      <div class="dir-row">
+        <div id="export-dir" class="path small"></div>
+        <button id="export-dir-choose" type="button" data-i18n="export.dirChoose"></button>
+        <button id="export-dir-reset" type="button" class="link" hidden data-i18n="export.dirReset"></button>
+      </div>
+      <div class="texpack" id="texpack">
+        <div class="label" data-i18n="texpack.title"></div>
+        <div class="muted small" data-i18n="texpack.intro"></div>
+        <div id="texpack-main"></div>
+        <details class="sub" id="texpack-more">
+          <summary data-i18n="texpack.more"></summary>
+          <div id="texpack-extra"></div>
+        </details>
+      </div>
       <div class="label" data-i18n="export.files"></div>
       <ul id="export-files" class="planned-files small muted"></ul>
       <button id="export-go" type="button" class="primary wide" disabled data-i18n="export.go"></button>
-      <details class="sub">
-        <summary data-i18n="export.savePreset"></summary>
-        <div class="row">
-          <input id="preset-name" type="text" placeholder="my_preset" spellcheck="false">
-          <button id="preset-save" type="button" data-i18n="export.save"></button>
-        </div>
-        <label class="row check"><input id="preset-overwrite" type="checkbox"> <span data-i18n="export.overwrite"></span></label>
-      </details>
+      <div id="export-fresh" class="muted small" hidden data-i18n="export.fresh"></div>
+      <button id="material-save" type="button" class="wide" data-i18n="export.saveMaterial"></button>
       <details class="sub">
         <summary data-i18n="export.cli"></summary>
         <textarea id="cli" readonly rows="4" spellcheck="false"></textarea>
       </details>
     </section>
-  </aside>
 
-  <main id="viewport-wrap">
+    <main id="viewport-wrap">
     <canvas id="viewport"></canvas>
-    <div id="busy" class="busy" hidden data-i18n="busy"></div>
+    <div id="viewer-top">
+      <button id="warn-badge" type="button" class="warn-badge small" hidden></button>
+      <span class="spacer"></span>
+      <div id="busy" class="busy" hidden data-i18n="busy"></div>
+    </div>
     <div id="viewer-bar">
       <div id="viewer-panels">
         <div class="vb-panel" data-panel="mesh" hidden>
@@ -214,11 +240,10 @@
         <span class="hint" data-i18n="viewer.hint"></span>
       </div>
       <div id="convention-note" class="warn small" hidden data-i18n="viewer.directx"></div>
-      <button id="warn-badge" type="button" class="warn-badge small" hidden></button>
     </div>
-  </main>
+    </main>
 
-  <aside id="results" class="panel">
+    <section id="panel-maps" class="panel-scroll">
     <section class="block">
       <h3><span data-i18n="results.maps"></span> <span class="muted small" data-i18n="results.hint"></span></h3>
       <div class="seg thumb-source" id="thumb-source" role="group">
@@ -234,17 +259,22 @@
       </div>
       <div id="thumbs" class="thumbs"></div>
     </section>
-    <details class="block drawer" id="export-log">
+    <div id="warnings" class="block warnbox small" hidden></div>
+    </section>
+
+    <section id="panel-log" class="panel-scroll">
+    <details class="block drawer" id="export-log" open>
       <summary><span data-i18n="export.log"></span> <span id="export-summary" class="muted small"></span></summary>
       <div id="export-result" class="muted small" data-i18n="export.logEmpty"></div>
     </details>
-    <details class="block drawer">
+    <details class="block drawer" open>
       <summary data-i18n="results.stats"></summary>
       <div id="stats" class="stats muted small" data-i18n="results.statsEmpty"></div>
     </details>
-    <div id="warnings" class="block warnbox small" hidden></div>
-    <div id="error" class="block error" hidden></div>
-  </aside>
+    </section>
+
+    <section id="panel-library" class="panel-library"></section>
+  </div>
 
   <dialog id="zoom">
     <div class="zoom-head"><span id="zoom-title"></span><button id="zoom-close" type="button" data-i18n="zoom.close"></button></div>

@@ -1,0 +1,63 @@
+# Tour pelo app
+
+![O app em inglês](/images/app_english.jpg)
+
+## Barra superior
+
+| Parte | O que faz |
+| --- | --- |
+| **Arquivo, Editar, Exibir, Ajuda** | Os menus. Toda ação do app está em um deles. |
+| Nome do arquivo | A imagem ou o material que está aberto, com o tamanho. |
+| **Comandos** (`Ctrl+K`) | A paleta de comandos: digite algumas letras do que você quer. |
+| **Simples / Avançado** | Oito controles simples, ou todos os parâmetros. |
+| **PT / EN** | O idioma da interface e da ajuda dos parâmetros. |
+| **Copiar CLI** | Copia a linha de comando que dá o mesmo resultado. |
+| **Exportar** | Grava os arquivos (`Ctrl+E`). |
+
+## Os painéis
+
+| Painel | O que tem nele |
+| --- | --- |
+| **1 · Entrada** | A imagem, o tipo de entrada e o gerador procedural. |
+| **2 · Ajustes** | Os controles: simples ou avançados. |
+| **3 · Exportar** | Engine, mapas, tamanho, pasta, pacote de textura e os arquivos que serão gravados. |
+| **Visualização 3D** | O material em uma malha, com repetição, displacement e uma luz móvel. |
+| **Mapas** | Todos os mapas do pipeline, ou os arquivos do perfil de engine escolhido. |
+| **Biblioteca** | Seus materiais salvos por categoria, e os exemplos que acompanham o programa. |
+| **Registro** | O que a última exportação gravou, o tempo de cada etapa e avisos sobre a entrada. |
+
+Os painéis podem ser movidos, redimensionados, empilhados como abas e fechados: veja
+[Painéis e layouts](/pt-BR/guide/panels-and-layouts).
+
+## A paleta de comandos
+
+![A paleta de comandos](/images/app_command_palette.jpg)
+
+Pressione `Ctrl+K`, digite parte do nome de um comando ("exp", "layout", "esfera") e pressione `Enter`. Cada linha
+mostra o atalho quando existe um, então a paleta também é onde você aprende os atalhos.
+
+## Atalhos de teclado
+
+| Atalho | Ação |
+| --- | --- |
+| `Ctrl+K` | Procurar um comando |
+| `Ctrl+O` | Abrir imagem |
+| `Ctrl+Shift+O` | Abrir material |
+| `Ctrl+S` | Salvar material |
+| `Ctrl+Shift+S` | Salvar material como |
+| `Ctrl+E` | Exportar mapas |
+| `Ctrl+,` | Preferências |
+
+**Ajuda > Atalhos de teclado** mostra a lista atual.
+
+## Ajuda em cada parâmetro
+
+No modo Avançado, cada parâmetro tem um botão `?`. Ele abre uma explicação curta, uma dica prática, a faixa típica e os
+mapas que o parâmetro muda. Os textos são os mesmos de [Parâmetros](/pt-BR/reference/params) e de `pbrgen params`.
+
+![Modo avançado com a ajuda da força do normal aberta](/images/app_advanced_help.jpg)
+
+## A barra de endereço guarda o estado
+
+O modo, o idioma, a malha, a repetição, o preset e os valores dos controles simples ficam na URL. Recarregue a página
+e você volta onde estava. Copie o endereço para voltar à mesma vista mais tarde.

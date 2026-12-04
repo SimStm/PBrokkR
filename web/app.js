@@ -1,10 +1,13 @@
-// pbrgen web UI. State: a base (defaults + the loaded preset), explicit overrides (advanced controls, export step,
+// PBrokkR web UI (package and CLI: pbrgen). The desktop shell (dock, menus, dialogs, library) is web/workspace.js.
+// State: a base (defaults + the loaded preset), explicit overrides (advanced controls, export step,
 // input kind) and simple-mode macros. The parameters sent to /api/run are effectiveParams(base, overrides, macros),
 // the same order as `pbrgen generate -p PRESET --set ... --macro ...`.
 import { Viewer } from "./viewer.js";
 import { AdvancedPanel } from "./advanced.js";
 import { MACROS, applyMacros, effectiveParams } from "./macros.js";
 import { applyI18n, language, setLanguage, t } from "./i18n.js";
+import { api, postJson } from "./api.js";
+import { initWorkspace } from "./workspace.js";
 
 const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
@@ -46,31 +49,33 @@ const state = {
   lastResult: null,
   lastExport: null,
   runSequence: 0,
+  settings: null,     // /api/settings: the library folder, the version
+  material: null,     // the saved material being edited: { path, name, category, example }
+  exportDir: null,    // a folder chosen for the export; null = <library>/exports/<prefix>
+  exportFresh: false, // the export folder already holds exactly this export: nothing to redo
+  exporting: false,
 };
 
 const viewer = new Viewer($("viewport"));
 let advanced = null;
+let workspace = null;
 
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch { /* private window */ } }
 
 // ------------------------------------------------------------------------------------------------------------
-// API
+// Messages
 
-async function api(path, options = {}) {
-  const response = await fetch(path, options);
-  const data = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  return data;
-}
-
-const postJson = (path, body) => api(path, {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-});
-
+// Errors show as a toast over the dock (a panel may be behind another tab); a click dismisses it.
 function showError(message) {
   $("error").hidden = !message;
   $("error").textContent = message || "";
+}
+
+// The status bar's line: the last thing the app did (saved, exported, opened).
+function setStatus(message) {
+  $("status-text").textContent = message || "";
+  $("status-text").title = message || "";
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -94,6 +99,8 @@ function recompute() {
   refreshProcedural();
   refreshPhysical();
   refreshExportStep();
+  refreshFields();
+  markExportStale();
   viewer.setFlipGreen(state.params.normal_convention === "directx");
   $("convention-note").hidden = state.params.normal_convention !== "directx";
   updateCli();
@@ -150,12 +157,20 @@ function refreshInputStep() {
 function renderFileInfo() {
   const info = state.upload;
   const box = $("file-info");
-  if (!info) { box.textContent = t("top.noFile"); return; }
+  const material = state.material ? state.material.name : "";
+  document.title = material ? `${material} · PBrokkR` : "PBrokkR";
   box.innerHTML = "";
+  if (material) {
+    const tag = document.createElement("b");
+    tag.className = "material-name";
+    tag.textContent = material;
+    box.append(tag, " · ");
+  }
+  if (!info) { box.append(t(procedural() ? "kind.procedural" : "top.noFile")); box.title = state.material?.path || ""; return; }
   const name = document.createElement("b");
   name.textContent = info.name;
   box.append(name, ` · ${info.width}×${info.height} · ${info.channels} ch`);
-  box.title = info.path;
+  box.title = state.material?.path || info.path;
 }
 
 async function uploadFile(file) {
@@ -175,7 +190,8 @@ function setUpload(info) {
   $("drop").classList.add("compact");  // the input is chosen: keep the drop zone as a one-line "replace"
   $("drop").querySelector("strong").dataset.i18n = "input.replace";
   applyI18n($("drop"));
-  for (const id of ["export", "export-go", "copy-cli"]) $(id).disabled = false;
+  $("copy-cli").disabled = false;
+  updateExportButtons();
   const url = new URL(window.location.href);
   url.searchParams.set("upload", info.id);  // a reload keeps the input
   window.history.replaceState(null, "", url);
@@ -233,7 +249,8 @@ function refreshProcedural() {
   const on = procedural();
   $("proc-panel").hidden = !on;
   $("drop").hidden = on;
-  for (const id of ["export", "export-go", "copy-cli"]) $(id).disabled = !canRun();
+  $("copy-cli").disabled = !canRun();
+  updateExportButtons();
   if (!on) return;
   const p = state.params;
   if (procBuiltFor !== `${p.proc_generator}|${language()}`) buildProcSliders();
@@ -473,6 +490,139 @@ function refreshExportStep() {
   if (document.activeElement !== $("export-prefix")) {
     $("export-prefix").value = p.output_prefix === "Texture" ? stem : p.output_prefix;
   }
+  const prefix = p.output_prefix === "Texture" ? stem : p.output_prefix;
+  $("export-dir").textContent = state.exportDir || (state.settings ? `${state.settings.exports}/${prefix}` : "");
+  $("export-dir-reset").hidden = !state.exportDir;
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Labelled fields built from /api/params: one control per parameter with its own label (i18n "field.<key>") and a
+// "?" that opens the help of the single source (pbrgen/params.py + param_help.py), in the UI language.
+
+const fields = {};  // key -> { set }
+const FIELD_GROUPS = { "texpack-main": ["texpack_enabled", "texpack_kind"],
+                       "texpack-extra": ["texpack_name", "texpack_alpha_mode", "texpack_alpha_cutoff", "texpack_double_sided",
+                                         "texpack_atlas", "texpack_translucency"] };
+
+function helpToggle(key, after) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "help-btn";
+  button.textContent = "?";
+  button.title = t("adv.help");
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    const open = after.nextElementSibling?.classList.contains("help") ? after.nextElementSibling : null;
+    if (open) { open.remove(); button.classList.remove("open"); return; }
+    after.after(advanced.makeHelp(key, state.schema[key]));
+    button.classList.add("open");
+  });
+  return button;
+}
+
+function buildField(key) {
+  const info = state.schema[key];
+  const row = document.createElement("label");
+  row.className = "row field-row";
+  row.dataset.key = key;
+  const label = document.createElement("span");
+  label.className = "label";
+  label.textContent = t(`field.${key}`);
+  let input;
+  let set;
+  if (info.choices) {
+    input = document.createElement("select");
+    for (const choice of info.choices) {
+      const text = t(`choice.${key}.${choice}`);
+      input.add(new Option(text.startsWith("choice.") ? String(choice) : text, String(choice)));
+    }
+    input.addEventListener("change", () => setOverride(key, input.value));
+    set = (value) => { input.value = String(value); };
+  } else if (info.type === "bool") {
+    input = document.createElement("input");
+    input.type = "checkbox";
+    input.addEventListener("change", () => setOverride(key, input.checked));
+    set = (value) => { input.checked = Boolean(value); };
+    row.classList.add("check");
+  } else if (info.type === "float" || info.type === "int") {
+    input = document.createElement("input");
+    input.type = "number";
+    const [min, max, step] = info.range || [0, 1, 0.01];
+    Object.assign(input, { min, max, step });
+    input.addEventListener("change", () => { if (input.value !== "") setOverride(key, Number(input.value)); });
+    set = (value) => { if (document.activeElement !== input) input.value = String(value); };
+  } else {
+    input = document.createElement("input");
+    input.type = "text";
+    input.spellcheck = false;
+    if (key === "texpack_name") input.placeholder = t("field.texpack_name.placeholder");
+    input.addEventListener("change", () => setOverride(key, input.value.trim()));
+    set = (value) => { if (document.activeElement !== input) input.value = value ?? ""; };
+  }
+  input.id = `field-${key}`;
+  row.append(label, input, helpToggle(key, row));
+  fields[key] = { set, row };
+  return row;
+}
+
+function buildFields() {
+  for (const [id, keys] of Object.entries(FIELD_GROUPS)) $(id).replaceChildren(...keys.map(buildField));
+  // The export step's own rows get the same "?" from the same source.
+  for (const row of document.querySelectorAll("#step-export [data-help-key]")) {
+    row.querySelector(".help-btn")?.remove();
+    if (row.nextElementSibling?.classList.contains("help")) row.nextElementSibling.remove();
+    row.append(helpToggle(row.dataset.helpKey, row));
+  }
+}
+
+function refreshFields() {
+  for (const [key, field] of Object.entries(fields)) field.set(state.params[key]);
+  const on = Boolean(state.params.texpack_enabled);
+  for (const key of Object.keys(fields)) if (key !== "texpack_enabled") fields[key].row.classList.toggle("off", !on);
+  $("texpack-more").hidden = !on;
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Export: the folder, and "nothing changed since the last export" (the slow step is not redone for nothing).
+
+function exportBody() {
+  return { upload_id: state.upload && !procedural() ? state.upload.id : null, params: state.params,
+           out_dir: state.exportDir || undefined };
+}
+
+function updateExportButtons() {
+  const off = !canRun() || state.exporting || state.exportFresh;
+  for (const id of ["export", "export-go"]) {
+    $(id).disabled = off;
+    $(id).title = state.exportFresh ? t("export.fresh") : "";
+  }
+  $("export").textContent = state.exportFresh ? t("top.exported") : t("top.export");
+  $("export-fresh").hidden = !state.exportFresh;
+}
+
+let freshTimer = null;
+let freshSequence = 0;
+// Any change may make the export stale: enable the button at once, then ask the server what is on disk.
+function markExportStale() {
+  state.exportFresh = false;
+  updateExportButtons();
+  clearTimeout(freshTimer);
+  if (canRun()) freshTimer = setTimeout(checkExportFresh, 250);
+}
+
+async function checkExportFresh() {
+  const sequence = ++freshSequence;
+  try {
+    const { fresh } = await postJson("/api/export/status", exportBody());
+    if (sequence === freshSequence) state.exportFresh = fresh;
+  } catch { /* invalid parameters: the run shows the error */ }
+  updateExportButtons();
+}
+
+function setExportDir(dir) {
+  state.exportDir = dir || null;
+  refreshExportStep();
+  markExportStale();
 }
 
 function renderExportLog() {
@@ -498,23 +648,31 @@ function renderExportLog() {
     item.textContent = name;
     list.append(item);
   }
-  box.append(label, path, list);
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "link";
+  open.textContent = t("export.openFolder");
+  open.addEventListener("click", () => postJson("/api/reveal", { path: result.out_dir }).catch((e) => showError(e.message)));
+  box.append(label, path, open, list);
 }
 
 async function exportFull() {
-  if (!canRun()) return;
-  for (const id of ["export", "export-go"]) $(id).disabled = true;
+  if (!canRun() || state.exporting) return;
+  state.exporting = true;
+  updateExportButtons();
   $("export-summary").textContent = `· ${t("export.running")}`;
+  setStatus(t("export.running"));
   try {
-    state.lastExport = await postJson("/api/export", {
-      upload_id: state.upload && !procedural() ? state.upload.id : null, params: state.params,
-    });
+    state.lastExport = await postJson("/api/export", exportBody());
     showError("");
+    setStatus(t("status.exported", { n: Object.keys(state.lastExport.files).length, dir: state.lastExport.out_dir }));
   } catch (error) {
     showError(error.message);
+    setStatus("");
   } finally {
+    state.exporting = false;
     renderExportLog();
-    for (const id of ["export", "export-go"]) $(id).disabled = false;
+    await checkExportFresh();
   }
 }
 
@@ -719,6 +877,8 @@ function setLang(lang) {
     buildMacros();
     buildExportMaps();
     buildProfiles();
+    buildFields();
+    workspace?.retitle();
     procBuiltFor = null;
     recompute();
     renderFileInfo();
@@ -774,9 +934,16 @@ function bindInputs() {
   $("file").addEventListener("change", (e) => uploadFile(e.target.files[0]));
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); uploadFile(e.dataTransfer.files[0]); });
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); e.stopPropagation(); drop.classList.remove("over");
+    if (!workspace?.dropMaterial(e)) uploadFile(e.dataTransfer.files[0]);
+  });
   document.body.addEventListener("dragover", (e) => e.preventDefault());
-  document.body.addEventListener("drop", (e) => { e.preventDefault(); uploadFile(e.dataTransfer.files[0]); });
+  // A drop anywhere: an image file becomes the input; a card dragged from the Library loads that material.
+  document.body.addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (!workspace?.dropMaterial(e)) uploadFile(e.dataTransfer.files[0]);
+  });
 
   for (const card of document.querySelectorAll("#kind-cards .card")) {
     card.addEventListener("click", () => setOverride("input_kind", card.dataset.kind));
@@ -810,31 +977,19 @@ function bindInputs() {
     $(id).addEventListener("change", (e) => setOverride(key, Math.max(0, Number(e.target.value) || 0)));
   }
   $("export-prefix").addEventListener("change", (e) => setOverride("output_prefix", e.target.value.trim() || "Texture"));
-  $("preset-save").addEventListener("click", async () => {
-    const name = $("preset-name").value.trim();
-    if (!name) { showError(t("error.presetName")); return; }
-    const overwrite = $("preset-overwrite").checked ? "?overwrite=1" : "";
-    const params = { ...state.params };
-    if (state.upload && params.output_prefix === state.upload.stem) delete params.output_prefix;
-    try {
-      await postJson(`/api/presets/${encodeURIComponent(name)}${overwrite}`, { params });
-      await refreshPresets(name);
-      showError("");
-    } catch (error) { showError(error.message); }
-  });
+  $("material-save").addEventListener("click", () => workspace.saveMaterialAs());
+  $("export-dir-choose").addEventListener("click", () => workspace.chooseExportDir());
+  $("export-dir-reset").addEventListener("click", () => setExportDir(null));
+  $("palette-open").addEventListener("click", () => workspace.shell.palette());
+  $("error").addEventListener("click", () => showError(""));
   $("preview-size").addEventListener("change", scheduleRun);
   $("export").addEventListener("click", exportFull);
   $("export-go").addEventListener("click", exportFull);
-  $("copy-cli").addEventListener("click", async () => {
-    updateCli();
-    try { await navigator.clipboard.writeText($("cli").value); } catch { $("cli").select(); }
-    $("copy-cli").textContent = t("top.copied");
-    setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
-  });
+  $("copy-cli").addEventListener("click", copyCli);
   for (const button of document.querySelectorAll("#thumb-source button")) {
     button.addEventListener("click", () => setThumbSource(button.dataset.source));
   }
-  $("warn-badge").addEventListener("click", () => $("warnings").scrollIntoView({ behavior: "smooth" }));
+  $("warn-badge").addEventListener("click", () => { workspace.showPanel("maps"); $("warnings").scrollIntoView({ behavior: "smooth" }); });
   $("map-preview-image").addEventListener("click", openZoom);
   $("map-zoom").addEventListener("click", openZoom);
   $("zoom-close").addEventListener("click", () => $("zoom").close());
@@ -842,7 +997,16 @@ function bindInputs() {
 }
 
 // Hook for tests and screenshots: window.pbrgen.done is the number of finished preview runs.
-window.pbrgen = { state, viewer, done: 0, applyMacros, effectiveParams, MACROS, get advanced() { return advanced; } };
+window.pbrgen = { state, viewer, done: 0, applyMacros, effectiveParams, MACROS, get advanced() { return advanced; },
+                  get workspace() { return workspace; } };
+
+async function copyCli() {
+  updateCli();
+  try { await navigator.clipboard.writeText($("cli").value); } catch { $("cli").select(); }
+  $("copy-cli").textContent = t("top.copied");
+  setStatus(t("top.copied"));
+  setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
+}
 
 // URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name>, ?mode=simple|advanced,
 // ?lang=pt|en, ?profile=<export profile>, ?m_<macro>=<value> sets a macro, ?q=<search>, ?help=<param> opens its help, ?panel=mesh|light|display,
@@ -854,8 +1018,8 @@ async function init() {
     button.classList.toggle("active", button.dataset.lang === language());
   }
   applyI18n();
-  state.schema = await api("/api/params");
-  state.profiles = await api("/api/profiles");
+  [state.schema, state.profiles, state.settings] = await Promise.all([api("/api/params"), api("/api/profiles"),
+                                                                     api("/api/settings")]);
   buildProfiles();
   renderPlannedFiles();
   state.defaults = Object.fromEntries(Object.entries(state.schema).map(([key, info]) => [key, clone(info.default)]));
@@ -867,6 +1031,12 @@ async function init() {
     onError: showError,
   });
   advanced.build();
+  buildFields();
+  workspace = initWorkspace({
+    state, viewer, setStatus, showError, setUpload, uploadFile, loadPreset, exportFull, setExportDir, copyCli, canRun,
+    currentStem, renderFileInfo, refreshExportStep, resetAll, resetMacros: () => { state.macros = {}; recompute(); },
+    setMode: (mode) => { setMode(mode); if (state.mode === "advanced") applyFilter(); }, setLang,
+  });
   bindViewerBar();
   bindInputs();
   setMode(query.get("mode") || storageGet("pbrgen.mode") || "simple");

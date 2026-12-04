@@ -7,7 +7,7 @@ tags: [roadmap, ui-smoke-coverage]
 
 # UI smoke test covers every control
 
-**Status:** proposed · **Priority:** 7 · **Created:** 2026-11-30 · **Updated:** 2026-11-30 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
+**Status:** proposed · **Priority:** 7 · **Created:** 2026-11-30 · **Updated:** 2026-12-04 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
 
 ## What exists today
 
@@ -24,3 +24,9 @@ Generate the checks from `/api/params` and the macro list: each control is moved
 ## Draft acceptance
 
 - Every macro and every advanced parameter is exercised at least once in the smoke test.
+
+## Note (2026-12-04)
+
+The smoke test went from 18 to 24 checks with the PBrokkR 1.0.0 shell (save dialog, library export folder, fresh export
+button, texture pack, menu, palette, layouts, border drag, edge docking). Still not driven: the Preferences dialog,
+layout manage / import / export, dragging a library card onto the preview, and most advanced controls.

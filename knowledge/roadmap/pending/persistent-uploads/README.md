@@ -7,7 +7,7 @@ tags: [roadmap, persistent-uploads]
 
 # Uploads that survive a server restart
 
-**Status:** proposed · **Priority:** 2 · **Created:** 2026-11-30 · **Updated:** 2026-11-30 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
+**Status:** proposed · **Priority:** 2 · **Created:** 2026-11-30 · **Updated:** 2026-12-04 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
 
 ## What exists today
 
@@ -24,3 +24,9 @@ On `GET /api/uploads/<id>` (and run/export), fall back to scanning `out/app/sess
 ## Draft acceptance
 
 - A link with `?upload=<id>` still works after restarting `pbrgen serve`, tested in `test_server.py`.
+
+## Note (2026-12-04)
+
+Since PBrokkR 1.0.0 a **saved material** keeps a copy of its input image in the library, so reopening a material works after a
+restart. What is still lost is an image that was only opened (session cache, `<library>/.cache/session/`) and old
+`?upload=<id>` links. The item is narrower now, not closed.

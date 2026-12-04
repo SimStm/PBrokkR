@@ -1,0 +1,46 @@
+# The maps
+
+![Every map of a rock photo](/images/cmp_maps.jpg)
+
+| Map | File suffix | What it holds | Derived from |
+| --- | --- | --- | --- |
+| **Albedo** | `_Albedo` | The colour of the surface, made seamless | The source photo |
+| **Height** | `_Height` | Elevation, white = high. 16-bit by default | The input |
+| **Normal** | `_Normal` | Surface direction, for lighting | The slopes of the height |
+| **AO** | `_AO` | How enclosed each point is: dark in pits | Height against its blurred surroundings |
+| **Curvature** | `_Curvature` | Grey = flat, white = ridge, dark = groove | The second derivative of the height |
+| **Cavity** | `_Cavity` | Small pits only | Fine-scale curvature |
+| **Roughness** | `_Roughness` | White = matte, black = mirror | A base value shaped by height, AO and cavity |
+| **Smoothness** | `_Smoothness` | The inverse of roughness (Unity) | Roughness |
+| **Mask** | `_Mask` | Black or white by a threshold on any map | The map you choose |
+| **Packed** | `_MaskMap` | Up to four grey maps in R, G, B and A | The maps you choose |
+
+Two more maps are off by default: **tone** and **slope**, described in
+[Physical scale, tone and slope](/maps/physical-scale).
+
+## Normal convention
+
+There are two ways to store a normal map. They differ only in the green channel.
+
+![OpenGL and DirectX normals, and what happens when one is read as the other](/images/cmp_normal_convention.jpg)
+
+| Convention | Green points | Used by |
+| --- | --- | --- |
+| **OpenGL** (default) | up | Unity, Blender, Godot, three.js |
+| **DirectX** | down | Unreal Engine |
+
+Read with the wrong convention, the relief looks pressed in instead of raised, as if the light came from below. An
+engine profile sets the right one for you ([Engine profiles](/export/profiles)).
+
+## The packed texture
+
+Engines read several grey maps from one file to save memory. `pack_r`, `pack_g`, `pack_b` and `pack_a` say what goes
+in each channel: a map name, a number like `0.5`, or `1-roughness` for the inverse.
+
+The default is a Unity mask map: R metallic, G AO, B detail mask, A smoothness. The engine profiles set their own
+packing (URP MetallicSmoothness, Unreal and Godot ORM).
+
+## Sizes follow the image
+
+Radii, blurs and the normal strength are defined for a 1024-pixel image and scale with the real size. A material
+looks the same exported at 512 and at 4096; the larger one only has more detail.

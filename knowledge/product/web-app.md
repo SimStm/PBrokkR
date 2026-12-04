@@ -41,8 +41,12 @@ and an "Apply suggestion" button that sets the suggested parameters as overrides
 ## URL state
 
 `?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&profile=<export profile>&m_<macro>=<v>&help=<param>&q=<search>`
-`&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30`.
+`&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30&layout=default|classic|compare&show=<panels>&cmd=<command>`.
 
 ## Layout
+
+Since PBrokkR 1.0.0 the window is a dock of panels with a menu bar and a command palette: see
+[`desktop-shell.md`](./desktop-shell.md); materials and the Library panel: [`library.md`](./library.md). The
+arrangement before PBrokkR 1.0.0 is the built-in `classic` layout.
 
 No horizontal scroll at 1280 px; below 1100 px the maps panel moves under the viewport.

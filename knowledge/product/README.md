@@ -15,3 +15,8 @@ tags: [product, index]
 | [`export-profiles.md`](./export-profiles.md) | engine export profiles: files, packing, conventions, import notes |
 | [`web-app.md`](./web-app.md) | the browser UI: steps, simple vs advanced, viewer, URL state |
 | [`testing.md`](./testing.md) | pytest suites, parity checks, UI smoke test, validation scripts |
+| [`desktop-shell.md`](./desktop-shell.md) | menu bar, command palette, dock layout, saved layouts |
+| [`library.md`](./library.md) | library folder, materials, categories, thumbnails, settings, export freshness |
+| [`texture-pack.md`](./texture-pack.md) | the `.pbrpack` file for AskrGarden |
+| [`mcp-server.md`](./mcp-server.md) | `pbrgen mcp`: the tools an AI agent gets |
+| [`docs-site.md`](./docs-site.md) | the VitePress user documentation and its generated pages |

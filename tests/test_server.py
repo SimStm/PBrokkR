@@ -72,13 +72,8 @@ def test_params_and_presets_endpoints():
         assert status == 200 and preset["params"]["seam_mode"] == "none"
         assert get_json(base, "/api/presets/nope")[0] == 404
         assert get_json(base, "/api/presets/..%2Fx")[0] in (400, 404)
-        status, saved = get_json(base, "/api/presets/mine", {"params": {"normal_strength": 5}})
-        assert status == 200, saved
-        assert get_json(base, "/api/presets/mine", {"params": {}})[0] == 409  # no overwrite
-        assert get_json(base, "/api/presets/mine?overwrite=1",
-                        {"params": {"normal_strength": 6, "output_prefix": "Texture"}})[0] == 200
-        saved = get_json(base, "/api/presets/mine")[1]["params"]
-        assert saved["normal_strength"] == 6.0 and "output_prefix" not in saved  # the UI sends the default prefix
+        # The bundled presets are read-only examples: there is no route that writes into the app folder.
+        assert get_json(base, "/api/presets/mine", {"params": {"normal_strength": 5}})[0] == 404
         status, html = request(base, "/")
         assert status == 200 and b"<canvas" in html
         assert request(base, "/../pbrgen/server.py")[0] == 404
@@ -154,6 +149,27 @@ def test_export_matches_cli_byte_for_byte():
                 continue
             with open(path, "rb") as a, open(os.path.join(cli_out, os.path.basename(path)), "rb") as b:
                 assert a.read() == b.read(), name
+
+
+def test_export_with_a_texture_pack_matches_the_cli():
+    with running_server() as (base, tmp):
+        source, info = upload_synthetic(base, tmp)
+        params = {"texpack_enabled": True, "texpack_kind": "bark", "tile_size_m": 0.8, "normal_strength": 6.0}
+        status, exported = get_json(base, "/api/export", {"upload_id": info["id"], "params": params})
+        assert status == 200 and exported["files"]["texpack"].endswith("bumps.pbrpack"), exported
+        cli_out = os.path.join(tmp, "cli")
+        with contextlib.redirect_stdout(std_io.StringIO()):
+            assert cli.main(["generate", source, "-o", cli_out, "--pack", "bark", "--set", "tile_size_m=0.8",
+                             "--set", "normal_strength=6"]) == 0
+        with open(exported["files"]["texpack"], "rb") as a, open(os.path.join(cli_out, "bumps.pbrpack"), "rb") as b:
+            assert a.read() == b.read()
+        # The preview lists the pack among the files the export will write.
+        result = get_json(base, "/api/run", {"upload_id": info["id"], "params": params, "preview_size": 64})[1]
+        assert result["files"][-1] == "bumps.pbrpack"
+        # A pack needs PNG maps: the parameters are refused before any work.
+        status, error = get_json(base, "/api/run", {"upload_id": info["id"], "preview_size": 64,
+                                                    "params": dict(params, height_format="exr_float")})
+        assert status == 400 and "PNG" in error["error"]
 
 
 def test_run_and_export_report_the_8bit_warning():

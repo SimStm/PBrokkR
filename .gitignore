@@ -25,8 +25,10 @@ dist/
 # Logs
 *.log
 
-# Node (only used to run tests/js/check_macros.mjs; no packages are installed)
+# Node: the tests in tests/js/ need no packages; the documentation site (docs/site) installs VitePress locally.
 node_modules/
+docs/site/.vitepress/cache/
+docs/site/.vitepress/dist/
 
 # Editors
 .vscode/

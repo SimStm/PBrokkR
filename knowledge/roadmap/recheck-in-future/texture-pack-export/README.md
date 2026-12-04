@@ -7,7 +7,18 @@ tags: [roadmap, texture-pack-export, askrgarden, treegen, export-profiles]
 
 # Texture pack export (`.pbrpack`) for AskrGarden
 
-**Status:** pending · **Priority:** 9 · **Created:** 2026-12-03 · **Updated:** 2026-12-03 · **Depends on:** — · **Origin:** AskrGarden (sibling repository `TreeGenerator`, package `treegen`) owner item 8, 2026-12-03
+**Status:** recheck-in-future · **Priority:** — · **Created:** 2026-12-03 · **Updated:** 2026-12-04 · **Depends on:** — · **Origin:** AskrGarden (sibling repository `TreeGenerator`, package `treegen`) owner item 8, 2026-12-03
+
+## Delivered (2026-12-04)
+
+`pbrgen/pack.py` (deterministic writer), parameters `texpack_*` (group "Texture pack"), `pbrgen generate --pack
+[KIND]`, the "Texture pack" block of the Export panel, the MCP `generate` argument `pack`, `tests/test_pack.py`
+(layout, byte parity CLI / web, AskrGarden's reader accepts the file when the sibling checkout is present).
+Change bundle: `knowledge/changes/2026-12-04/pbrokkr-desktop-shell-library-mcp-docs/`. Product doc:
+`knowledge/product/texture-pack.md`.
+
+**Leftovers:** import a pack made by the app into AskrGarden's editor and look at the material in its viewport
+(only the reader was run, not the editor); a leaf pack with an atlas from a real leaf texture.
 
 ## Goal
 
@@ -69,7 +80,7 @@ albedo carries alpha. Other maps (`curvature`, `cavity`, `mask`, ...) are kept b
 {
   "format": "pbrpack",
   "pack_version": 1,
-  "generator": "pbrgen 2.1.0",
+  "generator": "pbrgen 1.0.0",
   "name": "bark_ropes",
   "kind": "bark",
   "manifest": "bark_ropes_manifest.json",
@@ -101,7 +112,7 @@ albedo carries alpha. Other maps (`curvature`, `cavity`, `mask`, ...) are kept b
 ```
 bark_ropes.pbrpack
   pbrpack.json                   (the descriptor above, kind "bark", material.tile_size_m 0.8)
-  bark_ropes_manifest.json       {"generator": "pbrgen 2.1.0", "profile": "standalone", "output_prefix": "bark_ropes",
+  bark_ropes_manifest.json       {"generator": "pbrgen 1.0.0", "profile": "standalone", "output_prefix": "bark_ropes",
                                   "normal_convention": "opengl", "physical_scale": {"tile_size_m": 0.8, ...},
                                   "files": [{"map": "height", "file": "bark_ropes_Height.png", "channels": "gray",
                                              "bit_depth": 16, "color_space": "linear"},

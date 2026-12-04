@@ -21,3 +21,4 @@ short and enforceable; depth goes to `knowledge/product/`.
 | [`local-environment.md`](./local-environment.md) | nothing installed on C:; venv and pip cache inside the repo |
 | [`roadmap.md`](./roadmap.md) | how roadmap items are filed and moved |
 | [`procedural.md`](./procedural.md) | procedural generators stay tileable, seeded and resolution independent |
+| [`browser-tests.md`](./browser-tests.md) | one headless browser at a time; tests never touch the user's library |
