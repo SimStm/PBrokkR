@@ -7,6 +7,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.1] - 2026-12-04
+
 The app's shell now looks like AskrGarden's, PBrokkR has its own logo, the release zip carries a user-only README and
 scripts that put `pbrokkr-cli` on the PATH.
 OKF: [`knowledge/changes/2026-12-04/desktop-release-and-feedback/`](knowledge/changes/2026-12-04/desktop-release-and-feedback/README.md)
