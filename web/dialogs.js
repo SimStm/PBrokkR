@@ -31,6 +31,7 @@ export function openDialog({ title, id, wide, build, buttons = [] }) {
     const close = (value) => { result = value ?? null; if (dialog.open) dialog.close(); finish(); };
     const foot = el("div", { class: "dlg-foot" });
     for (const button of buttons) {
+      if (button.note) { foot.append(el("span", { class: "muted small dlg-note", textContent: button.label })); continue; }
       const node = el("button", { type: "button", class: button.primary ? "primary" : "", textContent: button.label });
       if (button.id) node.id = button.id;
       node.addEventListener("click", async () => {
@@ -42,7 +43,7 @@ export function openDialog({ title, id, wide, build, buttons = [] }) {
     dialog.append(
       el("div", { class: "dlg-head" }, el("b", { textContent: title }),
          el("button", { type: "button", class: "dlg-x", textContent: "×", title: t("dlg.close"), onclick: () => close(null) })),
-      el("div", { class: "dlg-body" }, build(close)), foot);
+      el("div", { class: "dlg-body" }, build(close)), ...(buttons.length ? [foot] : []));
     dialog.addEventListener("close", finish);
     dialog.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && event.target.tagName === "INPUT" && !event.target.dataset.noSubmit) {

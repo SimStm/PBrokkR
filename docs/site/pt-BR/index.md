@@ -3,6 +3,9 @@ layout: home
 
 hero:
   name: PBrokkR
+  image:
+    src: /brand/pbrokkr-icon.png
+    alt: PBrokkR
   text: Forje um material a partir de uma imagem.
   tagline: Um gerador de mapas PBR repetíveis que começa pela altura. Uma foto, um mapa de altura ou um mapa de normal (ou nenhuma imagem) vira altura, normal, AO, curvature, cavity, roughness e uma textura empacotada, pronta para Unity, Unreal, Godot e AskrGarden.
   actions:

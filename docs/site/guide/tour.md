@@ -7,12 +7,16 @@
 | Part | What it does |
 | --- | --- |
 | **File, Edit, View, Help** | The menus. Every action of the app is in one of them. |
+| Open image, open material, save | The three icon buttons after the menus (`Ctrl+O`, `Ctrl+Shift+O`, `Ctrl+S`). |
 | File name | The image or material that is open, with its size. |
-| **Commands** (`Ctrl+K`) | The command palette: type a few letters of what you want. |
 | **Simple / Advanced** | Eight plain controls, or every parameter. |
-| **PT / EN** | The language of the interface and of the parameter help. |
-| **Copy CLI** | Copies the command line that gives the same result. |
+| **Command palette** (`Ctrl+K`) | Type a few letters of what you want. |
+| **EN** / **PT** | Switches the language of the interface and of the parameter help. |
 | **Export** | Writes the files (`Ctrl+E`). |
+
+**File > Copy the command line (CLI)** copies the command that gives the same result. **File > Preferences**
+(`Ctrl+,`) sets the library folder, the language and the adjustment mode; **Help** has the shortcuts (`F1`), **Leave
+your feedback** and **About**.
 
 ## The panels
 

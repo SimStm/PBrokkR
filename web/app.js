@@ -8,6 +8,7 @@ import { MACROS, applyMacros, effectiveParams } from "./macros.js";
 import { applyI18n, language, setLanguage, t } from "./i18n.js";
 import { api, postJson } from "./api.js";
 import { initWorkspace } from "./workspace.js";
+import { applyIcons } from "./icons.js";
 
 const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
@@ -190,7 +191,6 @@ function setUpload(info) {
   $("drop").classList.add("compact");  // the input is chosen: keep the drop zone as a one-line "replace"
   $("drop").querySelector("strong").dataset.i18n = "input.replace";
   applyI18n($("drop"));
-  $("copy-cli").disabled = false;
   updateExportButtons();
   const url = new URL(window.location.href);
   url.searchParams.set("upload", info.id);  // a reload keeps the input
@@ -249,7 +249,6 @@ function refreshProcedural() {
   const on = procedural();
   $("proc-panel").hidden = !on;
   $("drop").hidden = on;
-  $("copy-cli").disabled = !canRun();
   updateExportButtons();
   if (!on) return;
   const p = state.params;
@@ -596,7 +595,7 @@ function updateExportButtons() {
     $(id).disabled = off;
     $(id).title = state.exportFresh ? t("export.fresh") : "";
   }
-  $("export").textContent = state.exportFresh ? t("top.exported") : t("top.export");
+  $("export").querySelector("span").textContent = state.exportFresh ? t("top.exported") : t("top.export");
   $("export-fresh").hidden = !state.exportFresh;
 }
 
@@ -862,12 +861,17 @@ function updateUrl(values) {
   window.history.replaceState(null, "", url);
 }
 
+// The title bar's language button names the other language (EN while the interface is in Portuguese).
+function showLangSwitch() {
+  const other = language() === "pt" ? "en" : "pt";
+  $("lang-switch").dataset.lang = other;
+  $("lang-switch").textContent = other.toUpperCase();
+}
+
 function setLang(lang) {
   setLanguage(lang);
   storageSet("pbrgen.lang", language());
-  for (const button of document.querySelectorAll("#lang-switch button")) {
-    button.classList.toggle("active", button.dataset.lang === language());
-  }
+  showLangSwitch();
   applyI18n();
   if (advanced) {
     const helpOpen = [...advanced.helpOpen];
@@ -956,9 +960,7 @@ function bindInputs() {
   for (const button of document.querySelectorAll("#mode-switch button")) {
     button.addEventListener("click", () => { setMode(button.dataset.mode); if (state.mode === "advanced") applyFilter(); });
   }
-  for (const button of document.querySelectorAll("#lang-switch button")) {
-    button.addEventListener("click", () => setLang(button.dataset.lang));
-  }
+  $("lang-switch").addEventListener("click", (e) => setLang(e.currentTarget.dataset.lang));
   $("macros-reset").addEventListener("click", () => { state.macros = {}; recompute(); });
   $("param-search").addEventListener("input", () => { state.macroFilter = null; applyFilter(); });
   $("macro-filter-clear").addEventListener("click", () => { state.macroFilter = null; applyFilter(); });
@@ -985,7 +987,6 @@ function bindInputs() {
   $("preview-size").addEventListener("change", scheduleRun);
   $("export").addEventListener("click", exportFull);
   $("export-go").addEventListener("click", exportFull);
-  $("copy-cli").addEventListener("click", copyCli);
   for (const button of document.querySelectorAll("#thumb-source button")) {
     button.addEventListener("click", () => setThumbSource(button.dataset.source));
   }
@@ -1003,9 +1004,7 @@ window.pbrgen = { state, viewer, done: 0, applyMacros, effectiveParams, MACROS, 
 async function copyCli() {
   updateCli();
   try { await navigator.clipboard.writeText($("cli").value); } catch { $("cli").select(); }
-  $("copy-cli").textContent = t("top.copied");
   setStatus(t("top.copied"));
-  setTimeout(() => { $("copy-cli").textContent = t("top.copyCli"); }, 1200);
 }
 
 // URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name>, ?mode=simple|advanced,
@@ -1014,10 +1013,9 @@ async function copyCli() {
 async function init() {
   const query = new URLSearchParams(window.location.search);
   setLanguage(query.get("lang") || storageGet("pbrgen.lang") || "pt");
-  for (const button of document.querySelectorAll("#lang-switch button")) {
-    button.classList.toggle("active", button.dataset.lang === language());
-  }
+  showLangSwitch();
   applyI18n();
+  applyIcons();
   [state.schema, state.profiles, state.settings] = await Promise.all([api("/api/params"), api("/api/profiles"),
                                                                      api("/api/settings")]);
   buildProfiles();
@@ -1055,6 +1053,7 @@ async function init() {
   }
   if (query.get("profile") && query.get("profile") in state.profiles) state.overrides.export_profile = query.get("profile");
   recompute();
+  renderFileInfo();  // a procedural preset has no image: the title bar says so
   await refreshPresets(preset || "default");
   for (const [id, key] of [["mesh", "mesh"], ["tiling", "tiling"], ["light-azimuth", "az"], ["light-elevation", "el"],
                            ["displacement", "displace"]]) {

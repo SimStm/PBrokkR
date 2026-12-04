@@ -7,7 +7,34 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-Nothing yet.
+The app's shell now looks like AskrGarden's, PBrokkR has its own logo, the release zip carries a user-only README and
+scripts that put `pbrokkr-cli` on the PATH.
+OKF: [`knowledge/changes/2026-12-04/desktop-release-and-feedback/`](knowledge/changes/2026-12-04/desktop-release-and-feedback/README.md)
+
+### Added
+
+- The PBrokkR logo (anvil emblem and runic wordmark) in the top bar, the About dialog, the favicon, the program
+  icons (`pbrokkr.exe` / `pbrokkr-cli.exe`, macOS `.icns`), the README and the docs site; `docs/brand/source/` holds the
+  originals and `scripts/make_brand_assets.py` makes every size.
+- `add-to-path.cmd` / `remove-from-path.cmd` (Windows, user PATH, no administrator) and `add-to-path.sh`
+  (macOS / Linux, launchers in `~/.local/bin`) in the release zips, so `pbrokkr-cli` works in any terminal.
+
+### Changed
+
+- Top bar like AskrGarden's: 48 px, a larger brand, icon buttons for open image / open material / save, the open
+  file centred, a "Command palette" field, one EN / PT button and an Export button with an icon. "Copy CLI" moved to
+  the File menu.
+- Menus with icons and key caps, in AskrGarden's order: View has "Reset to the default layout" and one language
+  toggle; Help has the palette, shortcuts (`F1`), "Leave your feedback…" and About.
+- Preferences: Files (library folder with Change, Use the default, Open folder, applied at once) and General
+  (language, adjustment mode, reset layout); About: name and slogan, the name's origin, creator with links and the
+  Sims.dev logo, version and library.
+- The release zip's `README.md` is `packaging/README.md` (how to use the programs), not the repository README.
+
+### Fixed
+
+- The feedback dialog no longer scrolls sideways, and its line naming the API host is gone.
+- A procedural preset opened from the URL showed "no image loaded" in the title bar.
 
 ## [1.0.0] - 2026-12-04
 

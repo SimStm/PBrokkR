@@ -7,12 +7,16 @@
 | Parte | O que faz |
 | --- | --- |
 | **Arquivo, Editar, Exibir, Ajuda** | Os menus. Toda ação do app está em um deles. |
+| Abrir imagem, abrir material, salvar | Os três botões de ícone depois dos menus (`Ctrl+O`, `Ctrl+Shift+O`, `Ctrl+S`). |
 | Nome do arquivo | A imagem ou o material que está aberto, com o tamanho. |
-| **Comandos** (`Ctrl+K`) | A paleta de comandos: digite algumas letras do que você quer. |
 | **Simples / Avançado** | Oito controles simples, ou todos os parâmetros. |
-| **PT / EN** | O idioma da interface e da ajuda dos parâmetros. |
-| **Copiar CLI** | Copia a linha de comando que dá o mesmo resultado. |
+| **Buscar comando** (`Ctrl+K`) | Digite algumas letras do que você quer. |
+| **EN** / **PT** | Troca o idioma da interface e da ajuda dos parâmetros. |
 | **Exportar** | Grava os arquivos (`Ctrl+E`). |
+
+**Arquivo > Copiar a linha de comando (CLI)** copia o comando que dá o mesmo resultado. **Arquivo > Preferências**
+(`Ctrl+,`) define a pasta da biblioteca, o idioma e o modo de ajuste; **Ajuda** tem os atalhos (`F1`), **Deixe seu
+Feedback** e **Sobre**.
 
 ## Os painéis
 

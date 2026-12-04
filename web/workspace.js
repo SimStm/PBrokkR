@@ -5,6 +5,7 @@ import { api, postJson } from "./api.js";
 import { Dock } from "./dock.js";
 import { confirmDialog, el, fileDialog, openDialog, promptDialog, saveMaterialDialog } from "./dialogs.js";
 import { feedbackDialog } from "./feedback.js";
+import { icon } from "./icons.js";
 import { language, t } from "./i18n.js";
 import { PANELS, PRESETS, addPanel, checkLayout, layoutFile, loadLayout, parseLayoutFile, removePanel } from "./layout.js";
 import { LibraryPanel, MATERIAL_DRAG_TYPE } from "./library.js";
@@ -211,60 +212,98 @@ export function initWorkspace(app) {
 
   // ---- preferences, about, shortcuts ---------------------------------------------------------------------------
 
+  // Preferences, laid out like AskrGarden's: Files (the library folder: change, default, open) and General
+  // (language, layout). Every change applies at once; the dialog only has Close.
   function preferences() {
-    let folder, note;
-    const settings = state.settings;
+    let path, note, useDefault, openFolder;
+    const segmented = (name, value, options, onPick) => {
+      const box = el("div", { class: "seg", role: "group", dataset: { pref: name } });
+      for (const [id, label] of options) {
+        box.append(el("button", { type: "button", class: id === value ? "active" : "", textContent: label, dataset: { value: id },
+          onclick: (e) => { for (const b of box.children) b.classList.toggle("active", b === e.currentTarget); onPick(id); } }));
+      }
+      return box;
+    };
+    const showLibrary = () => {
+      const s = state.settings;
+      path.textContent = s.library;
+      path.title = s.library;
+      useDefault.disabled = s.library === s.library_default;
+      openFolder.disabled = !s.library_exists;
+    };
+    async function setLibrary(wanted) {
+      try {
+        state.settings = await postJson("/api/settings", { library: wanted });
+        refreshStatusBar();
+        app.refreshExportStep();
+        await Promise.all([library.refresh(), refreshLayouts()]);
+        showLibrary();
+        note.textContent = state.settings.library_fixed ? t("prefs.libraryFixed") : "";
+        note.className = "muted small";
+        app.setStatus(t("status.library", { dir: state.settings.library }));
+      } catch (error) { note.textContent = error.message; note.className = "error small"; }
+    }
     openDialog({
-      title: t("prefs.title"), id: "prefs-dialog",
+      title: t("prefs.title"), id: "prefs-dialog", wide: true,
       build: () => {
-        folder = el("input", { type: "text", id: "prefs-library", value: settings.library, spellcheck: false });
-        note = el("div", { class: "muted small", textContent: settings.library_fixed ? t("prefs.libraryFixed") : "" });
-        const language_ = el("select", { id: "prefs-lang", onchange: (event) => app.setLang(event.target.value) },
-          el("option", { value: "pt", textContent: "Português (Brasil)" }), el("option", { value: "en", textContent: "English" }));
-        language_.value = language();
-        return el("div", { class: "form" },
-          el("div", { class: "field" }, el("span", { class: "label", textContent: t("prefs.library") }),
-            el("div", { class: "dir-row" }, folder,
-              el("button", { type: "button", textContent: t("export.dirChoose"), onclick: async () => {
-                const path = await fileDialog({ mode: "folder", title: t("prefs.library"), startDir: folder.value });
-                if (path) folder.value = path;
-              } }),
-              el("button", { type: "button", class: "link", textContent: t("prefs.useDefault"), onclick: () => { folder.value = settings.library_default; } }))),
-          el("div", { class: "muted small", textContent: t("prefs.libraryHelp") }),
-          el("pre", { class: "tree small", textContent: t("prefs.tree") }), note,
-          el("label", { class: "field" }, el("span", { class: "label", textContent: t("prefs.language") }), language_),
-          el("div", { class: "muted small", textContent: t("prefs.languageHelp") }),
-          el("div", { class: "muted small", textContent: t("prefs.settingsFile", { file: settings.settings_file }) }));
+        path = el("code", { class: "path-box", id: "prefs-library" });
+        note = el("div", { class: "muted small", textContent: state.settings.library_fixed ? t("prefs.libraryFixed") : "" });
+        useDefault = el("button", { type: "button", class: "ghost", id: "prefs-library-default", textContent: t("prefs.useDefault"),
+                                    onclick: () => setLibrary(state.settings.library_default) });
+        openFolder = el("button", { type: "button", class: "ghost", textContent: t("prefs.openFolder"),
+                                    onclick: () => reveal(state.settings.library) });
+        const change = el("button", { type: "button", id: "prefs-library-change", onclick: async () => {
+          const dir = await fileDialog({ mode: "folder", title: t("prefs.library"), startDir: state.settings.library });
+          if (dir) await setLibrary(dir.replace(/\\/g, "/"));
+        } }, el("span", { textContent: t("prefs.change") }));
+        change.prepend(icon("folderOpen", 14));
+        showLibrary();
+        return el("div", { class: "prefs" },
+          el("h4", { class: "form-title", textContent: t("prefs.files") }),
+          el("div", { class: "block-field" },
+            el("span", {}, `${t("prefs.library")}. ${t("prefs.libraryHelp")}`),
+            el("div", { class: "path-row" }, path, change, useDefault, openFolder), note,
+            el("details", { class: "sub" }, el("summary", { textContent: t("prefs.treeTitle") }),
+               el("pre", { class: "tree small", textContent: t("prefs.tree") }))),
+          el("h4", { class: "form-title", textContent: t("prefs.general") }),
+          el("div", { class: "form-row" }, el("span", { textContent: t("prefs.language") }),
+             segmented("lang", language(), [["pt", "Português"], ["en", "English"]], (lang) => app.setLang(lang))),
+          el("div", { class: "form-row" }, el("span", { textContent: t("prefs.mode") }),
+             segmented("mode", state.mode, [["simple", t("top.simple")], ["advanced", t("top.advanced")]], (mode) => app.setMode(mode))),
+          el("h4", { class: "form-title", textContent: t("menu.layout") }),
+          el("div", {}, el("button", { type: "button", id: "prefs-reset-layout", textContent: t("cmd.resetLayout"),
+                                       onclick: () => applyLayout(PRESETS.default()) })));
       },
       buttons: [
-        { label: t("dlg.cancel"), value: null },
-        { label: t("prefs.save"), primary: true, id: "prefs-save", run: async () => {
-          const wanted = folder.value.trim().replace(/\\/g, "/");
-          if (wanted === settings.library) return true;
-          try {
-            state.settings = await postJson("/api/settings", { library: wanted });
-            refreshStatusBar();
-            app.refreshExportStep();
-            await Promise.all([library.refresh(), refreshLayouts()]);
-            app.setStatus(t("status.library", { dir: state.settings.library }));
-            return true;
-          } catch (error) { note.textContent = error.message; note.className = "error small"; return undefined; }
-        } },
+        { label: t("prefs.saved"), note: true },
+        { label: t("dlg.close"), primary: true, id: "prefs-close", value: true },
       ],
     });
   }
 
+  const CREATOR = { name: "Lucas Sims", links: [["sims.dev.br", "https://sims.dev.br"], ["github.com/simstm", "https://github.com/simstm"]] };
+
+  // About, laid out like AskrGarden's: name and slogan, what it does, the name's origin, who made it, version.
   function about() {
+    const link = (label, href) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, icon("external", 12), label);
     openDialog({
       title: t("about.title"), id: "about-dialog",
       build: () => el("div", { class: "about" },
-        el("div", { class: "about-name" }, el("span", { class: "logo-mark big" }), el("span", { textContent: state.settings.name })),
-        el("div", { class: "about-tagline", textContent: t("about.tagline") }),
+        el("div", { class: "about-head" },
+          el("img", { class: "about-logo", src: "brand/pbrokkr-logo.png", alt: "PBrokkR", draggable: false }),
+          el("p", { class: "about-slogan", textContent: t("about.tagline") })),
         el("p", { textContent: t("about.what") }),
-        el("p", { textContent: t("about.name") }),
-        el("p", { class: "muted small", textContent: t("about.version", { v: state.settings.version }) }),
-        el("p", { class: "muted small", textContent: t("about.by") })),
-      buttons: [{ label: t("dlg.close"), primary: true, value: true }],
+        el("p", { class: "muted", textContent: t("about.offline") }),
+        el("section", {}, el("h4", { textContent: t("about.nameTitle") }), el("p", { textContent: t("about.name") })),
+        el("section", { class: "about-creator" },
+          el("h4", { textContent: t("about.creator") }), el("p", {}, el("strong", { textContent: CREATOR.name })),
+          el("div", { class: "about-links" }, ...CREATOR.links.map(([label, href]) => link(label, href))),
+          el("a", { class: "about-logos", href: "https://sims.dev.br", target: "_blank", rel: "noopener noreferrer", ariaLabel: "Sims.dev" },
+             el("img", { class: "square", src: "brand/simsdev-new-logo-square-750.png", alt: "", draggable: false }),
+             el("img", { src: "brand/simsdev-new-logo-text.png", alt: "Sims.dev", draggable: false }))),
+        el("p", { class: "muted about-meta" }, `PBrokkR (pbrgen) ${state.settings.version}`, el("br"),
+           `${t("about.library")}: `, el("code", { textContent: state.settings.library }), el("br"),
+           el("span", { class: "small", textContent: t("about.credits") }))),
     });
   }
 
@@ -288,20 +327,21 @@ export function initWorkspace(app) {
   const command = (id, run, extra = {}) => ({ id, title: () => t(`cmd.${id}`), run, ...extra });
   const editable = () => app.canRun();
   const commands = [
-    command("openImage", openImage, { shortcut: "Ctrl+O" }),
-    command("openMaterial", openMaterialDialog, { shortcut: "Ctrl+Shift+O" }),
-    command("save", saveMaterial, { shortcut: "Ctrl+S", enabled: editable }),
+    command("openImage", openImage, { shortcut: "Ctrl+O", icon: "image" }),
+    command("openMaterial", openMaterialDialog, { shortcut: "Ctrl+Shift+O", icon: "folderOpen" }),
+    command("save", saveMaterial, { shortcut: "Ctrl+S", enabled: editable, icon: "save" }),
     command("saveAs", saveMaterialAs, { shortcut: "Ctrl+Shift+S", enabled: editable }),
-    command("export", () => app.exportFull(), { shortcut: "Ctrl+E", enabled: () => editable() && !state.exportFresh && !state.exporting }),
+    command("export", () => app.exportFull(), { shortcut: "Ctrl+E", icon: "download",
+                                                enabled: () => editable() && !state.exportFresh && !state.exporting }),
     command("exportTo", async () => { if (await chooseExportDir()) app.exportFull(); }, { enabled: editable }),
-    command("openLibrary", () => reveal(state.settings.library)),
-    command("preferences", preferences, { shortcut: "Ctrl+," }),
-    command("resetAll", () => app.resetAll()),
+    command("openLibrary", () => reveal(state.settings.library), { icon: "library" }),
+    command("preferences", preferences, { shortcut: "Ctrl+,", icon: "sliders" }),
+    command("resetAll", () => app.resetAll(), { icon: "reset" }),
     command("resetMacros", () => app.resetMacros()),
-    command("copyCli", () => app.copyCli(), { enabled: editable }),
+    command("copyCli", () => app.copyCli(), { enabled: editable, icon: "terminal" }),
     command("modeSimple", () => app.setMode("simple"), { checked: () => state.mode === "simple" }),
     command("modeAdvanced", () => app.setMode("advanced"), { checked: () => state.mode === "advanced" }),
-    command("palette", () => shell.palette(), { shortcut: "Ctrl+K", hidden: true }),
+    command("palette", () => shell.palette(), { shortcut: "Ctrl+K", hidden: true, icon: "search" }),
     ...PANELS.map((id) => ({ id: `panel.${id}`, title: () => t("cmd.panel", { name: t(`panel.${id}`) }),
                              run: () => togglePanel(id), checked: () => dock.has(id) })),
     ...Object.keys(PRESETS).map((name) => ({ id: `layout.${name}`, title: () => t("cmd.layout", { name: t(`layout.${name}`) }),
@@ -310,30 +350,37 @@ export function initWorkspace(app) {
     command("layoutManage", manageLayouts),
     command("layoutImport", importLayout),
     command("layoutExport", exportLayout),
-    command("langPt", () => app.setLang("pt"), { checked: () => language() === "pt" }),
-    command("langEn", () => app.setLang("en"), { checked: () => language() === "en" }),
-    command("shortcuts", shortcuts),
-    command("feedback", feedback),
-    command("about", about),
+    command("resetLayout", () => applyLayout(PRESETS.default()), { icon: "layout" }),
+    // one command that switches to the other language; its title is that language's name
+    { id: "lang", title: () => (language() === "pt" ? "English" : "Português"), icon: "languages",
+      run: () => app.setLang(language() === "pt" ? "en" : "pt") },
+    command("shortcuts", shortcuts, { shortcut: "F1", icon: "keyboard" }),
+    command("feedback", feedback, { icon: "feedback" }),
+    command("about", about, { icon: "info" }),
   ];
+  // Same order as AskrGarden's menus: File (open, save, export, preferences), Edit, View (panels, layouts, language),
+  // Help (palette, shortcuts, feedback, about).
   const menus = () => [
-    { title: t("menu.file"), items: ["openImage", "openMaterial", "-", "save", "saveAs", "-", "export", "exportTo", "-",
-                                     "openLibrary", "preferences"] },
-    { title: t("menu.edit"), items: ["modeSimple", "modeAdvanced", "-", "resetMacros", "resetAll", "-", "copyCli"] },
+    { title: t("menu.file"), items: ["openImage", "openMaterial", "-", "save", "saveAs", "-", "export", "exportTo",
+                                     "copyCli", "-", "openLibrary", "preferences"] },
+    { title: t("menu.edit"), items: ["modeSimple", "modeAdvanced", "-", "resetMacros", "resetAll"] },
     { title: t("menu.view"), items: [
       { title: t("menu.panels"), items: PANELS.map((id) => ({ id: `panel.${id}`, title: () => t(`panel.${id}`),
                                                               run: () => togglePanel(id), checked: () => dock.has(id) })) },
-      { title: t("menu.layout"), items: [
+      { title: t("menu.layout"), icon: "layout", items: [
         ...Object.keys(PRESETS).map((name) => ({ id: `layout.${name}`, title: () => t(`layout.${name}`), run: () => applyLayout(PRESETS[name]()) })),
         ...(savedLayouts.length ? ["-"] : []),
         ...savedLayouts.map((item) => ({ id: `saved.${item.name}`, title: () => item.name, run: () => useLayoutFile(item.data) })),
-        "-", "layoutSave", "layoutManage", "layoutImport", "layoutExport"] },
-      "-",
-      { title: t("menu.language"), items: ["langPt", "langEn"] },
-      "-", "palette"] },
-    { title: t("menu.help"), items: ["shortcuts", "-", "feedback", "-", "about"] },
+        "-", "layoutSave", "layoutImport", "layoutExport", "layoutManage"] },
+      "resetLayout",
+      "-", "lang"] },
+    { title: t("menu.help"), items: ["palette", "shortcuts", "-", "feedback", "-", "about"] },
   ];
   const shell = new Shell($("menubar"), commands, menus);
+  // Title bar icon buttons run their command (Open image, Open material, Save).
+  for (const button of document.querySelectorAll("#topbar [data-command]")) {
+    button.addEventListener("click", () => shell.run(button.dataset.command));
+  }
 
   // ---- library panel and status bar ----------------------------------------------------------------------------
 

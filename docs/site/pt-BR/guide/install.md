@@ -20,7 +20,15 @@ A janela usa o Edge ou o Chrome em modo app; sem nenhum dos dois, o PBrokkR abre
 do Windows pode pedir confirmação na primeira vez (**Mais informações > Executar assim mesmo**), e o macOS pode pedir
 **clique direito > Abrir**.
 
-Para usar a linha de comando de qualquer pasta, adicione a pasta do PBrokkR ao `PATH`, ou chame pelo caminho completo:
+Para usar a linha de comando de qualquer pasta, rode uma vez o script da pasta do PBrokkR (só para o seu usuário, sem
+administrador) e abra um terminal novo:
+
+- **Windows**: dois cliques em `add-to-path.cmd` (o `remove-from-path.cmd` desfaz).
+- **macOS / Linux**: `sh add-to-path.sh` nessa pasta. Ele grava atalhos em `~/.local/bin` e, se preciso, coloca essa
+  pasta no `PATH` pelo `~/.zshrc` / `~/.bashrc`; `--remove` desfaz. Se o macOS bloquear o `pbrokkr-cli` no
+  terminal, rode uma vez `xattr -dr com.apple.quarantine <pasta>`.
+
+Ou chame pelo caminho completo:
 
 ```powershell
 C:\Tools\PBrokkR\pbrokkr-cli.exe generate rock.jpg -p photo_rock -o out\rock

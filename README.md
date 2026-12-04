@@ -1,10 +1,15 @@
+<p align="center"><img src="docs/brand/pbrokkr-logo.png" alt="PBrokkR" width="720" /></p>
+
 # PBrokkR (PBRGenerator, `pbrgen`)
 
 **Height-first PBR map generator: a desktop-like local app with a live 3D preview, a command line, a Python API and an
 MCP server for AI agents.**
 
 The product is called **PBrokkR** (Brokkr is the dwarf smith who forged Mjölnir; the capital P, B and R spell what it
-forges). The Python package, the command and the launchers keep the short name `pbrgen`.
+forges). The Python package, the command and the launchers keep the short name `pbrgen`. The logo files live in
+[`docs/brand/`](docs/brand/): the anvil icon, the wordmark and the full logo, transparent and used as drawn (no outline or
+background added); the originals are in `docs/brand/source/`, and `scripts/make_brand_assets.py` makes
+every size the app uses (favicon, app and program icons, top bar, About, docs site).
 
 Full user documentation, in English and Portuguese, with images and comparisons: [`docs/site/`](docs/site/)
 (see [Documentation site](#documentation-site)).
@@ -105,7 +110,9 @@ Each [GitHub release](https://github.com/SimStm/PBRGenerator/releases) has one z
 `pbrokkr-<version>-windows-x64.zip`, `-linux-x64.zip` and `-macos-arm64.zip`, plus `SHA256SUMS.txt`. Unzip anywhere
 and run `pbrokkr` (`pbrokkr.exe`). Nothing is written to that folder: the work goes to the library and the settings to
 the user's config folder (`%APPDATA%\PBrokkR`, where the windowed app also writes `pbrokkr.log`). The programs are not
-code-signed yet, so Windows SmartScreen and macOS Gatekeeper ask for confirmation on the first start.
+code-signed yet, so Windows SmartScreen and macOS Gatekeeper ask for confirmation on the first start. To call
+`pbrokkr-cli` from any terminal, run `add-to-path.cmd` (Windows) or `sh add-to-path.sh` (macOS / Linux) from that
+folder once (`packaging/path/`; user PATH only, no administrator; `remove-from-path.cmd` / `--remove` undo it).
 
 ### From source
 
@@ -164,12 +171,15 @@ pbrokkr-cli serve --app --library D:\Textures\PBrokkR    # another library folde
 pbrokkr-cli serve --app
 ```
 
-The interface is in Portuguese by default; **PT / EN** in the top bar switches it (the choice is remembered).
+The interface is in Portuguese by default; the **EN** / **PT** button in the top bar (or View > English / Português)
+switches it, and the choice is remembered.
 
-**Top bar**: the menus (**File, Edit, View, Help**), the open file and its size, **Commands** (`Ctrl+K`, the command
-palette), the Simple / Advanced switch, **Copy CLI** and **Export**. Every action is a command, so it is in a menu,
-in the palette and, for the common ones, on a shortcut: `Ctrl+O` open image, `Ctrl+Shift+O` open material, `Ctrl+S`
-save material, `Ctrl+Shift+S` save as, `Ctrl+E` export, `Ctrl+,` preferences.
+**Top bar** (the same arrangement as AskrGarden's): the menus (**File, Edit, View, Help**), buttons for open image,
+open material and save, the open file and its size, the Simple / Advanced switch, **Command palette** (`Ctrl+K`), the
+language button and **Export**. Every action is a command, so it is in a menu, in the palette and, for the common
+ones, on a shortcut: `Ctrl+O` open image, `Ctrl+Shift+O` open material, `Ctrl+S` save material, `Ctrl+Shift+S` save
+as, `Ctrl+E` export, `Ctrl+,` preferences, `F1` shortcuts. File > Copy the command line (CLI) copies the equivalent
+command; Help has the palette, the shortcuts, Leave your feedback and About.
 
 **Panels** (each is a tab that can be moved, stacked, resized, maximised with a double click, or closed):
 

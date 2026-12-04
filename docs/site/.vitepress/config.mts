@@ -139,9 +139,10 @@ export default defineConfig({
     cleanUrls: true,
     lastUpdated: false,
     head: [
-        ['link', { rel: 'icon', href: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236aa9ff'/%3E%3C/svg%3E" }],
+        ['link', { rel: 'icon', type: 'image/png', href: '/brand/pbrokkr-icon.png' }],
     ],
     themeConfig: {
+        logo: { src: '/brand/pbrokkr-icon.png', alt: '' },
         search: {
             provider: 'local',
             options: {

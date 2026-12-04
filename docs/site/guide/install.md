@@ -19,7 +19,15 @@ The window uses Edge or Chrome in app mode; without either, PBrokkR opens in you
 again while it runs opens another window on the same app. The programs are not signed yet: Windows SmartScreen may ask
 you to confirm the first start (**More info > Run anyway**), and macOS may need **right-click > Open**.
 
-To use the command line from any folder, add the PBrokkR folder to your `PATH`, or call it by its full path:
+To use the command line from any folder, run the script in the PBrokkR folder once (current user only, no
+administrator), then open a new terminal:
+
+- **Windows**: double-click `add-to-path.cmd` (`remove-from-path.cmd` undoes it).
+- **macOS / Linux**: `sh add-to-path.sh` in that folder. It writes launchers to `~/.local/bin` and adds that folder
+  to your `PATH` in `~/.zshrc` / `~/.bashrc` when needed; `--remove` undoes it. If macOS refuses to run
+  `pbrokkr-cli` from the terminal, clear the download flag once: `xattr -dr com.apple.quarantine <folder>`.
+
+Or call it by its full path:
 
 ```powershell
 C:\Tools\PBrokkR\pbrokkr-cli.exe generate rock.jpg -p photo_rock -o out\rock

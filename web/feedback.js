@@ -134,7 +134,6 @@ export function feedbackDialog({ version }) {
         comment.node,
         el("label", { class: "check-line" }, toggle, el("span", { textContent: t("feedback.more") })),
         extra,
-        el("p", { class: "muted small", textContent: t("feedback.privacy", { version }) }),
         note);
     },
     buttons: [

@@ -547,6 +547,9 @@ def main():
         options = page.eval("document.querySelectorAll('#fb-type option').length")
         page.eval("document.getElementById('fb-more').click()")
         extra_shown = page.eval("!document.getElementById('fb-extra').hidden")
+        # the form fits its dialog (no sideways scroll) and names no host
+        fits = page.eval("(() => { const b = document.querySelector('#feedback-dialog .dlg-body'); "
+                         "return b.scrollWidth <= b.clientWidth && !b.textContent.includes('zapbot'); })()")
         page.eval("document.getElementById('fb-name').value = ''; document.getElementById('fb-send').click()")
         page.wait("!document.getElementById('fb-note').hidden", 10, "feedback refusal")
         refused = page.eval("document.getElementById('fb-note').textContent")
@@ -561,9 +564,9 @@ def main():
         page.wait("!document.getElementById('feedback-dialog')", 20, "feedback sent")
         sent = feedback_seen[0] if feedback_seen else {}
         check("feedback: Help menu dialog validates, then sends through the local server",
-              options == 6 and extra_shown and bool(refused) and sent.get("rating") == 5
+              options == 6 and extra_shown and fits and bool(refused) and sent.get("rating") == 5
               and sent.get("type") == "feature" and sent.get("liked") == "the stars" and sent.get("origin") == "pbrokkr",
-              f"{options} kinds, refusal '{refused}', sent {sorted(sent)}")
+              f"{options} kinds, fits {fits}, refusal '{refused}', sent {sorted(sent)}")
 
         # 14. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
@@ -575,7 +578,7 @@ def main():
               f"page {widths[0]}/{widths[1]}, top bar {widths[2]}/{widths[3]}")
 
         # 15. Language switch.
-        page.eval("document.querySelector('#lang-switch [data-lang=en]').click()")
+        page.eval("document.querySelector('#lang-switch[data-lang=en]').click()")
         title = page.eval("document.querySelector('#step-adjust h2').textContent")
         help_en = page.eval("document.querySelector('.control[data-key=normal_strength] .help').textContent")
         check("language switch turns the UI to English", "Adjust" in title and "Slope multiplier" in help_en,

@@ -3,6 +3,9 @@ layout: home
 
 hero:
   name: PBrokkR
+  image:
+    src: /brand/pbrokkr-icon.png
+    alt: PBrokkR
   text: Forge a material from one image.
   tagline: A height-first generator of tileable PBR maps. One photo, height map or normal map (or no image at all) becomes height, normal, AO, curvature, cavity, roughness and a packed texture, ready for Unity, Unreal, Godot and AskrGarden.
   actions:

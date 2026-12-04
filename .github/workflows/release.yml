@@ -108,7 +108,15 @@ jobs:
           name="pbrokkr-${VERSION}-${{ matrix.platform }}"
           mkdir -p release
           mv dist/pbrokkr "dist/${name}"
-          cp README.md LICENSE* "dist/${name}/" 2>/dev/null || true
+          # the user README (packaging/README.md), not the repository's: no source, build or licence notes
+          cp packaging/README.md "dist/${name}/README.md"
+          # the scripts that put pbrokkr-cli on the user's PATH (packaging/path/)
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp packaging/path/add-to-path.ps1 packaging/path/add-to-path.cmd packaging/path/remove-from-path.cmd "dist/${name}/"
+          else
+            cp packaging/path/add-to-path.sh "dist/${name}/"
+            chmod +x "dist/${name}/add-to-path.sh"
+          fi
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
             7z a -tzip "../release/${name}.zip" "${name}" > /dev/null

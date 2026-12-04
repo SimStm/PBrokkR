@@ -58,7 +58,7 @@ write.
 
 ## The same thing on the command line
 
-**Copy CLI** (top right) puts the equivalent command on the clipboard. A typical one:
+**File > Copy the command line (CLI)** puts the equivalent command on the clipboard. A typical one:
 
 ```powershell
 pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock

@@ -3,6 +3,13 @@
 // checked?: () => bool }; menus are [{ title, items: [command id | "-" | { title, items }] }].
 import { el } from "./dialogs.js";
 import { t } from "./i18n.js";
+import { icon } from "./icons.js";
+
+// The left column of a menu row: a check mark when the command is on, else its icon, else an empty gap.
+function gutter(checked, name) {
+  if (checked) return icon("check", 14);
+  return name ? icon(name, 14) : el("span", { class: "menu-gap" });
+}
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const fold = (text) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -69,8 +76,8 @@ export class Shell {
     for (const item of items) {
       if (item === "-") { popup.append(el("div", { class: "menu-sep" })); continue; }
       if (typeof item === "object" && item.items) {
-        const row = el("div", { class: "menu-item sub" }, el("span", { class: "check" }), el("span", { class: "grow", textContent: item.title }),
-                       el("span", { class: "arrow", textContent: "▸" }));
+        const row = el("div", { class: "menu-item sub" }, gutter(null, item.icon),
+                       el("span", { class: "grow", textContent: item.title }), icon("chevron", 13));
         row.addEventListener("pointerenter", () => {
           for (const other of popup.querySelectorAll(":scope > .menu-popup")) other.remove();
           const child = this.popup(item.items);
@@ -85,9 +92,9 @@ export class Shell {
       if (!command) continue;
       const enabled = !command.enabled || command.enabled();
       const row = el("button", { type: "button", class: "menu-item", disabled: !enabled, dataset: { command: command.id || "" } },
-        el("span", { class: "check", textContent: command.checked?.() ? "✓" : "" }),
+        gutter(command.checked?.(), command.icon),
         el("span", { class: "grow", textContent: command.title() }),
-        el("span", { class: "shortcut", textContent: command.shortcut ? shortcutLabel(command.shortcut) : "" }));
+        command.shortcut ? el("kbd", { textContent: shortcutLabel(command.shortcut) }) : null);
       row.addEventListener("pointerenter", () => { for (const other of popup.querySelectorAll(":scope > .menu-popup")) other.remove(); });
       row.addEventListener("click", () => { this.closeMenu(); command.run(); });
       popup.append(row);
@@ -125,8 +132,9 @@ export class Shell {
         const enabled = !command.enabled || command.enabled();
         const row = el("button", { type: "button", class: `palette-item${index === active ? " active" : ""}`, disabled: !enabled,
                                    dataset: { command: command.id } },
+          gutter(command.checked?.(), command.icon),
           el("span", { class: "grow", textContent: command.title() }),
-          el("span", { class: "shortcut", textContent: command.shortcut ? shortcutLabel(command.shortcut) : "" }));
+          command.shortcut ? el("kbd", { textContent: shortcutLabel(command.shortcut) }) : null);
         row.addEventListener("click", () => { shut(); command.run(); });
         return row;
       });
@@ -144,7 +152,7 @@ export class Shell {
         list.querySelector(".active:not(:disabled)")?.click();
       }
     });
-    dialog.append(input, list);
+    dialog.append(el("div", { class: "palette-input" }, icon("search", 15), input), list);
     dialog.addEventListener("close", () => dialog.remove());
     dialog.addEventListener("click", (event) => { if (event.target === dialog) shut(); });
     document.body.append(dialog);

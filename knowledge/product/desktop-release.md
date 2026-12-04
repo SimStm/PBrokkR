@@ -60,7 +60,13 @@ Manual only (`workflow_dispatch`, input `bump`: patch / minor / major). Nothing 
    into `pbrgen/__init__.py` (the About dialog, the status bar, `--version`, the MCP server info and the feedback
    `appVersion` all read it) before the build; pytest (Windows and Linux); PyInstaller; smoke test (`--version`
    equals `PBrokkR <v>`, `params --json`, a procedural `generate`); zip `pbrokkr-<v>-<platform>.zip` holding the
-   folder `pbrokkr-<v>-<platform>/` plus README; uploaded as a workflow artifact.
+   folder `pbrokkr-<v>-<platform>/` plus `README.md` copied from `packaging/README.md`; uploaded as a workflow
+   artifact. That README is for users of the programs only (what is in the folder, first start, the app, the CLI,
+   MCP, settings); the repository is private, so the repository README, source and build steps and licence notes
+   never go into a release (`tests/test_release.py`). Next to it go the PATH scripts of `packaging/path/`:
+   `add-to-path.cmd` / `remove-from-path.cmd` (+ `add-to-path.ps1`) on Windows, `add-to-path.sh` on macOS and
+   Linux (user PATH only, no administrator; details in the OKF bundle `2026-12-04/desktop-release-and-feedback`).
+   Both programs carry the PBrokkR icon (`packaging/pbrokkr.ico` / `.icns`, from `scripts/make_brand_assets.py`).
 3. **release**, only when every build passed: `release.py apply` again, commit `Release v<v>` to the branch the
    workflow ran on (when anything changed), annotated tag `v<v>`, push both, then `gh release create` with the zips,
    `SHA256SUMS.txt` and the CHANGELOG section of `<v>` as notes (`release.py notes`).

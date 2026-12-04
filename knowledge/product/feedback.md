@@ -49,8 +49,9 @@ The text stays in the form after any error.
 
 ## Privacy
 
-This is the only network request PBrokkR makes, and only on **Send**. The dialog says what is sent and where; the
-About dialog says the app is offline except for feedback.
+This is the only network request PBrokkR makes, and only on **Send**. The About dialog says the app is offline except
+for feedback. The dialog itself does not name the API host (owner's decision, 2026-12-04): the form is a 560 px dialog
+that must not scroll sideways (both checked by the UI smoke test).
 
 Tests: `tests/test_feedback.py` (fake API: headers, allowed keys, error mapping, the route); `scripts/ui_smoke.py`
 check "feedback" (dialog, validation, a send to a fake API). No test calls the real API.

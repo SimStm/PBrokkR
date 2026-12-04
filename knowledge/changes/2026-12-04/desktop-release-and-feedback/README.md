@@ -54,5 +54,55 @@ already said 1.0.0); release "PBrokkR 1.0.0" with `pbrokkr-1.0.0-windows-x64.zip
 `-macos-arm64.zip` (25 MB) and `SHA256SUMS.txt`. The Windows zip was downloaded, its checksum matched and its
 `pbrokkr-cli --version` printed `PBrokkR 1.0.0`.
 
+## Follow-up 1: AskrGarden's look, feedback dialog, user README in the zip
+
+Owner review of v1.0.0 (same day): the shell differed from AskrGarden's (menus, About, Preferences, the top bar
+style, some menu entries); the feedback dialog scrolled sideways and named the API host; the release zip carried the
+repository README (install from source, licence), which must not leave a private repository.
+
+- Top bar after AskrGarden's title bar (`web/index.html`, `web/style.css`): 48 px, brand, menus, icon buttons
+  (open image, open material, save), centred file info, Simple / Advanced, "Command palette" field, one EN / PT
+  button, Export with an icon. Copy CLI lives in File. Responsive steps drop text first, as in AskrGarden.
+- Icons: `web/icons.js`, the Lucide path data AskrGarden uses (ISC), so the page keeps no npm dependency.
+- Menus (`web/shell.js`, `web/workspace.js`): an icon or check column, `kbd` shortcuts, AskrGarden's order;
+  View > Reset to the default layout and one language toggle; Help > palette, shortcuts (`F1`), feedback, About.
+- Preferences: Files (library: Change, Use the default, Open folder, applied at once; what the library holds) and
+  General (language, adjustment mode, reset layout); footer "changes apply at once" + Close.
+- About: name and slogan, what it does, offline note, the name's origin, creator (Lucas Sims, sims.dev.br,
+  github.com/simstm, the Sims.dev logos copied to `web/brand/` from AskrGarden), version and library folder.
+  PBrokkR has no logo image yet: the gradient mark and a gradient wordmark stand in.
+- Dialog chrome as AskrGarden's modal; `openDialog` accepts a footer note and no buttons.
+- Feedback: the dialog is 560 px and the form shrinks to it (no sideways scroll); the privacy line with the host is
+  removed. The UI smoke test checks both.
+- Kept PBrokkR's blue accent; AskrGarden's theme / accent / density preferences were not ported (PBrokkR has one
+  dark theme).
+- Release zip: `packaging/README.md` (users only, en + pt-BR) replaces the repository README; `tests/test_release.py`
+  keeps source, build and licence words out of it.
+
+Verification: pytest 193 passed; `ui_smoke.py` 25/25 (one headless browser, none left); README screenshots
+refreshed with `app_screenshots.py --docs`.
+
+## Follow-up 2: the PBrokkR logo and the PATH scripts
+
+Owner request (same day): use the logo made with AI (anvil emblem 1:1, runic wordmark with lightning, full logo) for
+the app and the programs, transparent and as drawn (no outline or background added: owner's decision); and a way to
+put the CLI on the PATH on Windows and macOS (and Linux).
+
+- `docs/brand/source/` keeps the originals; `scripts/make_brand_assets.py` (after AskrGarden's) writes
+  `docs/brand/` (README), `web/favicon.ico`, `icon-192/512.png`, `apple-touch-icon.png`, `web/brand/` (top bar
+  icon 34 px + wordmark 26 px, About logo), `docs/site/public/brand/` (docs favicon, nav and home hero) and
+  `packaging/pbrokkr.ico` / `.icns` (`icon=` of both programs in `packaging/pbrokkr.spec`; Linux has none).
+- `packaging/path/`: `add-to-path.ps1` + `add-to-path.cmd` / `remove-from-path.cmd` (Windows) edit the user PATH
+  in `HKCU\Environment`, reading it unexpanded and writing it back as `REG_EXPAND_SZ` so `%VARIABLES%` in other
+  entries survive, then broadcast `WM_SETTINGCHANGE`; `add-to-path.sh` (macOS / Linux) writes `pbrokkr-cli` /
+  `pbrokkr` launchers to `~/.local/bin` and, if that folder is not on the PATH, one marked line to the shell's rc
+  file; `--remove` undoes both. Launcher scripts rather than symlinks: they keep working whatever the bootloader
+  does with symlinked paths. The release workflow copies the right scripts into each zip.
+- Tests: `tests/test_release.py` (workflow copies them; the Windows script on a scratch registry key via
+  `PBROKKR_PATH_KEY`; the POSIX script in a scratch `HOME` on Linux CI).
+
+Verification: pytest 195 passed, 1 skipped (POSIX script test, Windows host; the script was run by hand under Git
+Bash); `ui_smoke.py` 25/25; README screenshots refreshed; docs build passed.
+
 Follow-up: the run warns that `actions/checkout@v4`, `setup-python@v5`, `upload-artifact@v4` and
 `download-artifact@v4` target the deprecated Node.js 20; move them to their Node 24 majors.

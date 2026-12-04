@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PBrokkR</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236aa9ff'/%3E%3C/svg%3E">
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.min.js" } }
@@ -12,23 +14,22 @@
 </head>
 <body>
   <header id="topbar">
-    <div class="logo"><span class="logo-mark"></span><span class="logo-text">PBrokkR</span></div>
+    <span class="brand" title="PBrokkR"><img class="brand-icon" src="brand/pbrokkr-icon.png" alt="" draggable="false"><img class="brand-word" src="brand/pbrokkr-wordmark.png" alt="PBrokkR" draggable="false"></span>
     <nav id="menubar" class="menubar"></nav>
-    <div id="file-info" class="file-info" data-i18n="top.noFile"></div>
-    <div class="spacer"></div>
-    <button id="palette-open" type="button" class="palette-open" data-i18n-title="top.paletteTitle">
-      <span data-i18n="top.palette"></span><kbd>Ctrl K</kbd>
-    </button>
+    <span class="tb-sep"></span>
+    <button id="tb-open-image" type="button" class="icon-btn" data-icon="image" data-command="openImage" data-i18n-title="cmd.openImage"></button>
+    <button id="tb-open-material" type="button" class="icon-btn" data-icon="folderOpen" data-command="openMaterial" data-i18n-title="cmd.openMaterial"></button>
+    <button id="tb-save" type="button" class="icon-btn" data-icon="save" data-command="save" data-i18n-title="cmd.save"></button>
+    <div class="tb-doc"><div id="file-info" class="file-info" data-i18n="top.noFile"></div></div>
     <div class="seg" id="mode-switch" role="group">
       <button type="button" data-mode="simple" data-i18n="top.simple"></button>
       <button type="button" data-mode="advanced" data-i18n="top.advanced"></button>
     </div>
-    <div class="seg" id="lang-switch" role="group" data-i18n-title="top.lang">
-      <button type="button" data-lang="pt">PT</button>
-      <button type="button" data-lang="en">EN</button>
-    </div>
-    <button id="copy-cli" type="button" disabled data-i18n="top.copyCli"></button>
-    <button id="export" type="button" class="primary" disabled data-i18n="top.export"></button>
+    <button id="palette-open" type="button" class="tb-search" data-icon="search" data-icon-size="13" data-i18n-title="top.paletteTitle">
+      <span data-i18n="top.palette"></span><kbd>Ctrl+K</kbd>
+    </button>
+    <button id="lang-switch" type="button" class="icon-btn lang" data-lang="en" data-i18n-title="top.lang">EN</button>
+    <button id="export" type="button" class="primary tb-export" data-icon="download" data-icon-size="14" disabled><span data-i18n="top.export"></span></button>
   </header>
 
   <div id="dock"></div>
