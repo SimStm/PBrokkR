@@ -106,13 +106,16 @@ the window is closed; a second start opens another window on the running app), a
 
 ### Download (no Python needed)
 
-Each [GitHub release](https://github.com/SimStm/PBRGenerator/releases) has one zip per system:
-`pbrokkr-<version>-windows-x64.zip`, `-linux-x64.zip` and `-macos-arm64.zip`, plus `SHA256SUMS.txt`. Unzip anywhere
-and run `pbrokkr` (`pbrokkr.exe`). Nothing is written to that folder: the work goes to the library and the settings to
+Each [GitHub release](https://github.com/SimStm/PBRGenerator/releases) has a Windows installer
+(`pbrokkr-<version>-windows-x64-setup.exe`, per user, Start menu, `pbrokkr-cli` on the PATH, uninstaller), a macOS
+disk image (`pbrokkr-<version>-macos-arm64.dmg`, `PBrokkR.app` to drag to Applications) and one zip per system
+(`-windows-x64.zip`, `-linux-x64.zip`, `-macos-arm64.zip`), plus `SHA256SUMS.txt`. Unzip anywhere and run `pbrokkr`
+(`pbrokkr.exe`). Nothing is written to that folder: the work goes to the library and the settings to
 the user's config folder (`%APPDATA%\PBrokkR`, where the windowed app also writes `pbrokkr.log`). The programs are not
 code-signed yet, so Windows SmartScreen and macOS Gatekeeper ask for confirmation on the first start. To call
-`pbrokkr-cli` from any terminal, run `add-to-path.cmd` (Windows) or `sh add-to-path.sh` (macOS / Linux) from that
-folder once (`packaging/path/`; user PATH only, no administrator; `remove-from-path.cmd` / `--remove` undo it).
+`pbrokkr-cli` from any terminal with a zip, run `add-to-path.cmd` (Windows) or `./add-to-path.sh` (macOS / Linux) from
+that folder once (user PATH only, no administrator; `/remove` / `--remove` undo it); the macOS disk image has the same
+script as *Add pbrokkr-cli to PATH.command*. Same scheme as AskrGarden (`packaging/`).
 
 ### From source
 
@@ -705,7 +708,7 @@ pbrgen/
   feedback.py          Help > Leave feedback: relays the form to the author's feedback API
   sheet.py, synthetic.py  contact sheets, synthetic test heights
 presets/               JSON presets
-packaging/             PyInstaller spec and entry scripts of pbrokkr / pbrokkr-cli
+packaging/             PyInstaller spec, entry scripts, Windows installer (pbrokkr.iss), add-to-PATH scripts
 .github/workflows/     release.yml: the manual release (version, build, tag, GitHub release)
 web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/,
                        shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, api.js (the desktop shell)

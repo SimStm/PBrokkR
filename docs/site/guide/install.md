@@ -9,23 +9,36 @@ PBrokkR comes as two programs in one folder:
 
 ## Download (no Python needed)
 
-1. Open the **Releases** page of the repository and download the zip of your system: `pbrokkr-<version>-windows-x64.zip`,
-   `pbrokkr-<version>-linux-x64.zip` or `pbrokkr-<version>-macos-arm64.zip`. `SHA256SUMS.txt` holds their checksums.
-2. Unzip it anywhere, for example `C:\Tools\PBrokkR`. The folder is never written to: your work goes to the
-   [library](/guide/library).
-3. Double-click `pbrokkr` (`pbrokkr.exe` on Windows).
+Open the **Releases** page of the repository and download the file of your system (`SHA256SUMS.txt` holds the
+checksums of all of them):
+
+| System | Installer | Or the zip (no install) |
+| --- | --- | --- |
+| Windows | `pbrokkr-<version>-windows-x64-setup.exe` | `pbrokkr-<version>-windows-x64.zip` |
+| macOS (Apple silicon) | `pbrokkr-<version>-macos-arm64.dmg` | `pbrokkr-<version>-macos-arm64.zip` |
+| Linux | | `pbrokkr-<version>-linux-x64.zip` |
+
+- **Windows installer**: installs for your user (no administrator; the first page offers "all users"), adds PBrokkR
+  to the Start menu (and, if ticked, the desktop), and **puts `pbrokkr-cli` on the PATH** (ticked by default). A
+  newer installer replaces the old version; uninstall from *Settings > Apps*, which also takes it off the PATH.
+- **macOS disk image**: open it and drag `PBrokkR.app` onto `Applications`. To use the command line, double-click
+  *Add pbrokkr-cli to PATH.command* in the image afterwards.
+- **Zip**: unzip it anywhere, for example `C:\Tools\PBrokkR`, and double-click `pbrokkr` (`pbrokkr.exe`).
+
+The program folder is never written to: your work goes to the [library](/guide/library), and installing or
+uninstalling never touches it.
 
 The window uses Edge or Chrome in app mode; without either, PBrokkR opens in your default browser. Starting `pbrokkr`
 again while it runs opens another window on the same app. The programs are not signed yet: Windows SmartScreen may ask
 you to confirm the first start (**More info > Run anyway**), and macOS may need **right-click > Open**.
 
-To use the command line from any folder, run the script in the PBrokkR folder once (current user only, no
-administrator), then open a new terminal:
+To use the command line from any folder with the zip, run its script once (current user only, no administrator),
+then open a new terminal and try `pbrokkr-cli --version`:
 
-- **Windows**: double-click `add-to-path.cmd` (`remove-from-path.cmd` undoes it).
-- **macOS / Linux**: `sh add-to-path.sh` in that folder. It writes launchers to `~/.local/bin` and adds that folder
-  to your `PATH` in `~/.zshrc` / `~/.bashrc` when needed; `--remove` undoes it. If macOS refuses to run
-  `pbrokkr-cli` from the terminal, clear the download flag once: `xattr -dr com.apple.quarantine <folder>`.
+- **Windows**: double-click `add-to-path.cmd` (`add-to-path.cmd /remove` undoes it).
+- **macOS / Linux**: `./add-to-path.sh` in that folder (`./add-to-path.sh --remove` undoes it). It adds one marked
+  line to your shell start-up file (`~/.zprofile` on macOS, `~/.profile` on Linux). Run it again if you move the
+  folder.
 
 Or call it by its full path:
 

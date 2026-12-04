@@ -70,66 +70,58 @@ def test_release_zip_gets_the_user_readme_only():
     assert "pbrokkr-cli" in text and "pbrokkr.exe" in text
 
 
-def test_release_zip_gets_the_path_scripts():
-    with open(os.path.join(ROOT, ".github", "workflows", "release.yml"), encoding="utf-8") as f:
-        workflow = f.read()
-    for name in ("add-to-path.ps1", "add-to-path.cmd", "remove-from-path.cmd", "add-to-path.sh"):
-        assert os.path.isfile(os.path.join(ROOT, "packaging", "path", name))
-        assert f"packaging/path/{name}" in workflow
-    with open(os.path.join(ROOT, "packaging", "README.md"), encoding="utf-8") as f:
-        assert "add-to-path.cmd" in f.read()
+def _read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
+        return f.read()
 
 
-def _folder_with_cli(tmp_path, exe):
-    folder = tmp_path / "PBrokkR 1.0"  # a space, as in "Program Files"
-    folder.mkdir()
-    cli = folder / exe
-    cli.write_text("#!/bin/sh\necho cli\n")
-    cli.chmod(0o755)
-    return folder
+def test_installers_match_the_workflow():
+    """The Windows installer script, the macOS bundle in the spec and the workflow agree on names and versions."""
+    iss = _read("packaging", "pbrokkr.iss")
+    spec = _read("packaging", "pbrokkr.spec")
+    workflow = _read(".github", "workflows", "release.yml")
+    # The AppId must never change: Windows finds the installed program by it on upgrade and uninstall.
+    assert "AppId={{E3B57020-1102-4BF9-BE35-CD7F77E35F55}" in iss
+    assert "OutputBaseFilename=pbrokkr-{#AppVersion}-windows-x64-setup" in iss
+    assert r"release\pbrokkr-$env:VERSION-windows-x64-setup.exe" in workflow
+    assert r"packaging\pbrokkr.iss" in workflow
+    assert 'name="PBrokkR.app"' in spec and "VERSION" in spec
+    assert "release/pbrokkr-${VERSION}-macos-arm64.dmg" in workflow
+    assert "path: release/*\n" in workflow and 'gh release create "v${VERSION}" release/*' in workflow
 
 
-@pytest.mark.skipif(os.name != "nt", reason="the Windows PATH script")
-def test_windows_path_script_adds_and_removes_on_a_scratch_key(tmp_path):
+def test_downloads_carry_the_path_scripts():
+    """The zips get the add-to-PATH script, the installer has the PATH task, the dmg has the script as a .command
+    (the same scheme as AskrGarden)."""
+    workflow = _read(".github", "workflows", "release.yml")
+    iss = _read("packaging", "pbrokkr.iss")
+    assert "add-to-path" in _read("packaging", "README.md")
+    assert 'Name: "addtopath"' in iss and "ChangesEnvironment=yes" in iss and "usPostUninstall" in iss
+    assert "Flags: unchecked" not in iss.split('Name: "addtopath"')[1].splitlines()[0]  # ticked by default
+    assert 'cp packaging/add-to-path.sh "dmg/Add pbrokkr-cli to PATH.command"' in workflow
+    assert "cp packaging/add-to-path.cmd" in workflow and "cp packaging/add-to-path.sh" in workflow
+    with open(os.path.join(ROOT, "packaging", "add-to-path.cmd"), "rb") as f:
+        assert b"\r\n" in f.read()  # cmd.exe needs CRLF
+
+
+def test_add_to_path_sh_adds_and_removes_one_line(tmp_path):
     import shutil
-    import winreg
-    folder = _folder_with_cli(tmp_path, "pbrokkr-cli.exe")
-    shutil.copy(os.path.join(ROOT, "packaging", "path", "add-to-path.ps1"), folder)
-    key = r"Software\PBrokkR-test-path"
-    env = dict(os.environ, PBROKKR_PATH_KEY=key)
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
-        winreg.SetValueEx(k, "Path", 0, winreg.REG_EXPAND_SZ, r"%USERPROFILE%\bin;C:\Tools")
 
-    def run(*extra):
-        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                        str(folder / "add-to-path.ps1"), *extra], env=env, check=True, capture_output=True)
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
-            return winreg.QueryValueEx(k, "Path")
-
-    try:
-        value, kind = run()
-        assert kind == winreg.REG_EXPAND_SZ
-        assert value == rf"%USERPROFILE%\bin;C:\Tools;{folder}"  # other entries kept unexpanded
-        assert run()[0] == value  # twice adds once
-        assert run("-Remove")[0] == r"%USERPROFILE%\bin;C:\Tools"
-    finally:
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
-
-
-@pytest.mark.skipif(os.name == "nt", reason="the macOS / Linux PATH script")
-def test_posix_path_script_writes_launchers_and_removes_them(tmp_path):
-    import shutil
-    folder = _folder_with_cli(tmp_path, "pbrokkr-cli")
-    shutil.copy(os.path.join(ROOT, "packaging", "path", "add-to-path.sh"), folder)
+    sh = shutil.which("sh")
+    if not sh:
+        pytest.skip("no sh")
+    app = tmp_path / "app"
+    app.mkdir()
+    shutil.copy(os.path.join(ROOT, "packaging", "add-to-path.sh"), app)
+    (app / "pbrokkr-cli").write_text("#!/bin/sh\necho ok\n", newline="\n")
+    os.chmod(app / "pbrokkr-cli", 0o755)
     home = tmp_path / "home"
     home.mkdir()
-    env = dict(os.environ, HOME=str(home), SHELL="/bin/zsh", PATH="/usr/bin:/bin")
-    subprocess.run(["sh", str(folder / "add-to-path.sh")], env=env, check=True, capture_output=True)
-    launcher = home / ".local" / "bin" / "pbrokkr-cli"
-    assert subprocess.run([str(launcher)], capture_output=True, text=True).stdout == "cli\n"
-    rc = (home / ".zshrc").read_text()
-    assert rc.count("PBrokkR") == 1 and ".local/bin" in rc
-    subprocess.run(["sh", str(folder / "add-to-path.sh")], env=env, check=True, capture_output=True)
-    assert (home / ".zshrc").read_text().count("PBrokkR") == 1  # twice adds once
-    subprocess.run(["sh", str(folder / "add-to-path.sh"), "--remove"], env=env, check=True, capture_output=True)
-    assert not launcher.exists() and "PBrokkR" not in (home / ".zshrc").read_text()
+    (home / ".bashrc").write_text("keep me", newline="\n")
+    env = {**os.environ, "HOME": str(home)}
+    for _ in range(2):
+        subprocess.run([sh, str(app / "add-to-path.sh")], env=env, check=True, capture_output=True)
+    rc = (home / ".bashrc").read_text()
+    assert rc.startswith("keep me\n") and rc.count("added by PBrokkR") == 1
+    subprocess.run([sh, str(app / "add-to-path.sh"), "--remove"], env=env, check=True, capture_output=True)
+    assert (home / ".bashrc").read_text() == "keep me\n"

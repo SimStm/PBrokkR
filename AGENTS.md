@@ -73,7 +73,8 @@ pbrgen/              core library + front ends
   feedback.py        Help > Leave feedback: validates and relays the form to the author's feedback API
   sheet.py, synthetic.py  contact sheets and synthetic heights for validation
 presets/             JSON presets (a preset = a flat Params dict)
-packaging/           pbrokkr.spec (PyInstaller, two programs in one folder) + entry scripts
+packaging/           pbrokkr.spec (PyInstaller, two programs in one folder; PBrokkR.app on macOS) + entry scripts,
+                     pbrokkr.iss (Windows installer), add-to-path.cmd / .sh, the user README of the downloads
 .github/workflows/   release.yml: manual release (patch / minor / major), builds, tags, publishes the GitHub release
 web/                 index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/
                      shell.js (commands, menus, palette), dock.js + layout.js (dock panels), dialogs.js,

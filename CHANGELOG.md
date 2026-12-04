@@ -7,7 +7,22 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-Nothing yet.
+A Windows installer and a macOS disk image next to the zips, and the CLI on the PATH the same way as AskrGarden.
+OKF: [`knowledge/changes/2026-12-04/desktop-release-and-feedback/`](knowledge/changes/2026-12-04/desktop-release-and-feedback/README.md)
+
+### Added
+
+- Windows installer `pbrokkr-<version>-windows-x64-setup.exe` (Inno Setup, `packaging/pbrokkr.iss`): per user, no
+  administrator, Start menu, optional desktop icon, "Add pbrokkr-cli to the PATH" ticked by default, uninstaller
+  that takes it off the PATH again.
+- macOS disk image `pbrokkr-<version>-macos-arm64.dmg`: `PBrokkR.app` to drag to Applications and *Add pbrokkr-cli
+  to PATH.command*.
+
+### Changed
+
+- The add-to-PATH scripts are AskrGarden's: `add-to-path.cmd` (`/remove` undoes it) on Windows and
+  `add-to-path.sh` (`--remove`) on macOS / Linux, which adds one line to the shell start-up file instead of
+  launchers in `~/.local/bin`. `remove-from-path.cmd` and `add-to-path.ps1` are gone.
 
 ## [1.0.1] - 2026-12-04
 

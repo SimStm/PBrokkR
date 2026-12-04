@@ -3,9 +3,12 @@
 #
 #   version  decides the version (scripts/release.py next)
 #   build    on Windows, Linux and macOS: writes the version into the app, runs the tests, builds pbrokkr and
-#            pbrokkr-cli with PyInstaller (packaging/pbrokkr.spec), smoke-tests the build and zips it
+#            pbrokkr-cli with PyInstaller (packaging/pbrokkr.spec), smoke-tests the build, makes the installers
+#            (Windows: Inno Setup, packaging/pbrokkr.iss; macOS: a .dmg of PBrokkR.app with the add-to-PATH script),
+#            installs and checks them (PATH included), and zips the program folder with the user README
+#            (packaging/README.md) and the add-to-PATH script
 #   release  only when every build passed: commits "Release vX.Y.Z" to main, tags it and publishes the GitHub
-#            release with the zips, their SHA-256 sums and the CHANGELOG section as notes
+#            release with the zips, the installers, their SHA-256 sums and the CHANGELOG section as notes
 #
 # Nothing is tagged or released when any step fails. Details: knowledge/product/desktop-release.md.
 name: Release
@@ -95,7 +98,7 @@ jobs:
         run: |
           cli=dist/pbrokkr/pbrokkr-cli
           test -f dist/pbrokkr/pbrokkr || test -f dist/pbrokkr/pbrokkr.exe
-          shown="$("$cli" --version)"
+          shown="$("$cli" --version | tr -d '\r')"
           echo "$shown"
           test "$shown" = "PBrokkR $VERSION"
           "$cli" params --json > /dev/null
@@ -103,6 +106,85 @@ jobs:
           ls smoke
           test -f smoke/proc_bubbles_params.json
           test -f smoke/proc_bubbles_MaskMap.png
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE) { exit 1 } }
+          New-Item -ItemType Directory -Force release | Out-Null
+          & $iscc "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\dist\pbrokkr" "/DOutputDir=$PWD\release" `
+            packaging\pbrokkr.iss
+          if ($LASTEXITCODE) { exit 1 }
+          # Install it silently for this user, run the installed CLI, then uninstall it.
+          $setup = "release\pbrokkr-$env:VERSION-windows-x64-setup.exe"
+          $dir = "$env:RUNNER_TEMP\pbrokkr-installed"
+          $p = Start-Process $setup -PassThru -Wait -ArgumentList `
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=$dir"
+          if ($p.ExitCode) { throw "setup exited with $($p.ExitCode)" }
+          $shown = (& "$dir\pbrokkr-cli.exe" --version | Out-String).Trim()
+          Write-Output "installed: $shown"
+          if ($shown -ne "PBrokkR $env:VERSION") { throw "installed version: $shown" }
+          if (-not (Test-Path "$dir\pbrokkr.exe")) { throw "pbrokkr.exe missing" }
+          & "$dir\pbrokkr-cli.exe" generate -p proc_bubbles -o "$env:RUNNER_TEMP\installed-smoke" --set resize=128
+          if ($LASTEXITCODE -or -not (Test-Path "$env:RUNNER_TEMP\installed-smoke\proc_bubbles_MaskMap.png")) {
+            throw "the installed pbrokkr-cli did not generate"
+          }
+          # The "add to PATH" task is ticked by default: the folder is on the user PATH until the uninstall.
+          function Test-OnPath($d) {
+            ((Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames') -split ';') -contains $d
+          }
+          if (-not (Test-OnPath $dir)) { throw "the installer did not put pbrokkr-cli on the PATH" }
+          Start-Process "$dir\unins000.exe" -Wait -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\pbrokkr-cli.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\pbrokkr-cli.exe") { throw "uninstall left the program behind" }
+          if (Test-OnPath $dir) { throw "the uninstaller left pbrokkr-cli on the PATH" }
+          Write-Output "installer: PATH entry added and removed"
+          # The zip's add-to-path.cmd, from the program folder (the Zip step copies it again).
+          $env:PBROKKR_NO_PAUSE = "1"
+          $folder = (Resolve-Path dist\pbrokkr).Path
+          Copy-Item packaging\add-to-path.cmd $folder
+          & cmd /c "$folder\add-to-path.cmd"
+          if (-not (Test-OnPath $folder)) { throw "add-to-path.cmd did not add the folder" }
+          & cmd /c "$folder\add-to-path.cmd" /remove
+          if (Test-OnPath $folder) { throw "add-to-path.cmd /remove left the folder" }
+          Write-Output "add-to-path.cmd: added and removed"
+          Get-ChildItem release
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          app=dist/PBrokkR.app
+          test -x "$app/Contents/MacOS/pbrokkr"
+          dmg="release/pbrokkr-${VERSION}-macos-arm64.dmg"
+          mkdir -p release dmg
+          ditto "$app" dmg/PBrokkR.app
+          ln -s /Applications dmg/Applications
+          cp packaging/add-to-path.sh "dmg/Add pbrokkr-cli to PATH.command"
+          chmod +x "dmg/Add pbrokkr-cli to PATH.command"
+          for i in 1 2 3; do
+            hdiutil create -volname "PBrokkR ${VERSION}" -srcfolder dmg -ov -format UDZO "$dmg" && break
+            sleep 5
+          done
+          test -f "$dmg"
+          # Open the image and use the app from it, the way someone dragging it to Applications would.
+          mnt="$(hdiutil attach -nobrowse -readonly "$dmg" | tail -1 | cut -f3-)"
+          cli="$mnt/PBrokkR.app/Contents/MacOS/pbrokkr-cli"
+          shown="$("$cli" --version)"
+          echo "from the dmg: $shown"
+          test "$shown" = "PBrokkR $VERSION"
+          "$cli" generate -p proc_bubbles -o smoke/app --set resize=128
+          test -f smoke/app/proc_bubbles_MaskMap.png
+          # The image's PATH script, with the app copied to a fake ~/Applications.
+          home="$RUNNER_TEMP/dmghome"
+          mkdir -p "$home/Applications"
+          ditto "$mnt/PBrokkR.app" "$home/Applications/PBrokkR.app"
+          HOME="$home" sh "$mnt/Add pbrokkr-cli to PATH.command" < /dev/null
+          grep -F "$home/Applications/PBrokkR.app/Contents/MacOS" "$home/.zprofile"
+          test "$(HOME="$home" zsh -lc 'pbrokkr-cli --version')" = "PBrokkR $VERSION"
+          HOME="$home" sh "$mnt/Add pbrokkr-cli to PATH.command" --remove < /dev/null
+          if grep -q pbrokkr "$home/.zprofile"; then echo "::error::--remove left the line"; exit 1; fi
+          hdiutil detach "$mnt"
+          ls -l release
       - name: Zip
         run: |
           name="pbrokkr-${VERSION}-${{ matrix.platform }}"
@@ -110,12 +192,20 @@ jobs:
           mv dist/pbrokkr "dist/${name}"
           # the user README (packaging/README.md), not the repository's: no source, build or licence notes
           cp packaging/README.md "dist/${name}/README.md"
-          # the scripts that put pbrokkr-cli on the user's PATH (packaging/path/)
           if [ "$RUNNER_OS" = "Windows" ]; then
-            cp packaging/path/add-to-path.ps1 packaging/path/add-to-path.cmd packaging/path/remove-from-path.cmd "dist/${name}/"
+            cp packaging/add-to-path.cmd "dist/${name}/"
           else
-            cp packaging/path/add-to-path.sh "dist/${name}/"
+            cp packaging/add-to-path.sh "dist/${name}/"
             chmod +x "dist/${name}/add-to-path.sh"
+            # its PATH line, in a fake home
+            home="$RUNNER_TEMP/ziphome"
+            mkdir -p "$home"
+            profile="$home/.profile"
+            if [ "$RUNNER_OS" = "macOS" ]; then profile="$home/.zprofile"; fi
+            HOME="$home" "dist/${name}/add-to-path.sh"
+            grep -F "$PWD/dist/${name}" "$profile"
+            HOME="$home" "dist/${name}/add-to-path.sh" --remove
+            if grep -q pbrokkr "$profile"; then echo "::error::--remove left the line"; exit 1; fi
           fi
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then
@@ -127,7 +217,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pbrokkr-${{ matrix.platform }}
-          path: release/*.zip
+          path: release/*
           if-no-files-found: error
           retention-days: 7
 
@@ -162,10 +252,10 @@ jobs:
       - name: Publish the release
         run: |
           cd release
-          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
           python scripts/release.py notes "$VERSION" > notes.md
-          gh release create "v${VERSION}" release/*.zip release/SHA256SUMS.txt \
+          gh release create "v${VERSION}" release/* \
             --title "PBrokkR ${VERSION}" --notes-file notes.md --verify-tag
           echo "Released: $(gh release view "v${VERSION}" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"

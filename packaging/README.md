@@ -12,10 +12,11 @@ smoothness and a packed mask (Unity's mask map by default), all seamless.
 | --- | --- |
 | `pbrokkr` (`pbrokkr.exe` on Windows) | The app: double-click it. It opens PBrokkR in its own window and stops when you close it. |
 | `pbrokkr-cli` (`pbrokkr-cli.exe`) | The same tool on the command line, for scripts and batches. |
-| `add-to-path` (`.cmd` on Windows, `.sh` on macOS / Linux) | Makes `pbrokkr-cli` work in any terminal (see below). |
+| `add-to-path.cmd` (Windows) / `add-to-path.sh` (macOS, Linux) | Puts `pbrokkr-cli` on your PATH, so any terminal can run it. |
 | `_internal/` | Files both programs need. Keep it next to them. |
 
-Nothing is installed: the folder can live anywhere, and deleting it removes the program.
+Nothing is installed: the folder can live anywhere, and deleting it removes the program. Your library and settings
+live outside it, so a new version can simply replace this folder.
 
 ## First start
 
@@ -38,17 +39,16 @@ saved materials, exports, layouts and thumbnails. *Ctrl+K* finds any command; *F
 The app works offline. The only thing that ever leaves your computer is *Help > Leave your feedback*, and only when
 you press *Send*.
 
+## The command line on the PATH
+
+- **Windows**: double-click `add-to-path.cmd` (or run `add-to-path.cmd /remove` to undo). It changes only your
+  user's PATH. The Windows installer has the same option, ticked by default.
+- **macOS and Linux**: run `./add-to-path.sh` in a terminal (`./add-to-path.sh --remove` to undo). It adds one line
+  to your shell start-up file. The macOS disk image has the same script as *Add pbrokkr-cli to PATH.command*.
+
+Then open a new terminal and run `pbrokkr-cli --version`. Run the script again if you move the folder.
+
 ## Command line
-
-**Put it on your PATH** once, so `pbrokkr-cli` works in any new terminal (current user only, no administrator):
-
-- **Windows**: double-click `add-to-path.cmd`. `remove-from-path.cmd` undoes it.
-- **macOS / Linux**: in a terminal, `sh add-to-path.sh` from this folder. It writes launchers to `~/.local/bin` and,
-  when needed, adds that folder to your PATH in `~/.zshrc` / `~/.bashrc`. `sh add-to-path.sh --remove` undoes it.
-- **macOS**: if the terminal refuses to run `pbrokkr-cli` (unverified developer), clear the download flag once:
-  `xattr -dr com.apple.quarantine <this folder>`.
-
-Moved the folder? Run the script again from its new place.
 
 ```
 pbrokkr-cli generate rock.jpg -p photo_rock -o out/rock      # one image, with a preset
@@ -89,10 +89,12 @@ mask map do Unity por padrão), todos sem emenda.
 
 - `pbrokkr` (`pbrokkr.exe` no Windows): o app. Dê dois cliques: ele abre numa janela própria e fecha junto com ela.
 - `pbrokkr-cli` (`pbrokkr-cli.exe`): a mesma ferramenta na linha de comando.
-- `add-to-path` (`.cmd` no Windows, `.sh` no macOS / Linux): coloca o `pbrokkr-cli` no PATH.
+- `add-to-path.cmd` (Windows) / `add-to-path.sh` (macOS, Linux): coloca o `pbrokkr-cli` no PATH, para qualquer
+  terminal rodá-lo.
 - `_internal/`: arquivos dos dois programas. Deixe ao lado deles.
 
-Nada é instalado: a pasta pode ficar onde você quiser, e apagá-la remove o programa.
+Nada é instalado: a pasta pode ficar onde você quiser, e apagá-la remove o programa. Sua biblioteca e suas
+configurações ficam fora dela, então uma versão nova pode simplesmente substituir esta pasta.
 
 ## Na primeira vez
 
@@ -113,12 +115,12 @@ Feedback* sai do computador, e só quando você clica em *Enviar*.
 
 ## Linha de comando no PATH
 
-Para o `pbrokkr-cli` funcionar em qualquer terminal (só para o seu usuário, sem administrador):
+- **Windows**: dê dois cliques em `add-to-path.cmd` (ou rode `add-to-path.cmd /remove` para desfazer). Ele muda só o
+  PATH do seu usuário. O instalador do Windows tem a mesma opção, já marcada.
+- **macOS e Linux**: rode `./add-to-path.sh` num terminal (`./add-to-path.sh --remove` para desfazer). Ele acrescenta
+  uma linha no arquivo de início do seu shell. A imagem de disco do macOS traz o mesmo script como *Add pbrokkr-cli
+  to PATH.command*.
 
-- **Windows**: dê dois cliques em `add-to-path.cmd`. O `remove-from-path.cmd` desfaz.
-- **macOS / Linux**: no terminal, nesta pasta, rode `sh add-to-path.sh` (`--remove` desfaz).
-- **macOS**: se o terminal bloquear o `pbrokkr-cli`, rode uma vez `xattr -dr com.apple.quarantine <esta pasta>`.
-
-Abra um terminal novo depois. Mudou a pasta de lugar? Rode o script de novo.
+Depois abra um terminal novo e rode `pbrokkr-cli --version`. Rode o script de novo se mudar a pasta de lugar.
 
 Os comandos da seção *Command line* acima valem igual (`pbrokkr-cli --help` lista todos).

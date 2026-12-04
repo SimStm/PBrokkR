@@ -63,22 +63,52 @@ Manual only (`workflow_dispatch`, input `bump`: patch / minor / major). Nothing 
    folder `pbrokkr-<v>-<platform>/` plus `README.md` copied from `packaging/README.md`; uploaded as a workflow
    artifact. That README is for users of the programs only (what is in the folder, first start, the app, the CLI,
    MCP, settings); the repository is private, so the repository README, source and build steps and licence notes
-   never go into a release (`tests/test_release.py`). Next to it go the PATH scripts of `packaging/path/`:
-   `add-to-path.cmd` / `remove-from-path.cmd` (+ `add-to-path.ps1`) on Windows, `add-to-path.sh` on macOS and
-   Linux (user PATH only, no administrator; details in the OKF bundle `2026-12-04/desktop-release-and-feedback`).
-   Both programs carry the PBrokkR icon (`packaging/pbrokkr.ico` / `.icns`, from `scripts/make_brand_assets.py`).
+   never go into a release (`tests/test_release.py`). Next to it goes the add-to-PATH script (below). Before the
+   zip, the installers (below) are made, installed and checked on the runner. Both programs carry the PBrokkR icon
+   (`packaging/pbrokkr.ico` / `.icns`, from `scripts/make_brand_assets.py`); everything goes up as a workflow
+   artifact (`release/*`).
 3. **release**, only when every build passed: `release.py apply` again, commit `Release v<v>` to the branch the
-   workflow ran on (when anything changed), annotated tag `v<v>`, push both, then `gh release create` with the zips,
-   `SHA256SUMS.txt` and the CHANGELOG section of `<v>` as notes (`release.py notes`).
+   workflow ran on (when anything changed), annotated tag `v<v>`, push both, then `gh release create` with the
+   installers, the zips, `SHA256SUMS.txt` and the CHANGELOG section of `<v>` as notes (`release.py notes`).
 
 `release.py apply` turns the `## [Unreleased]` notes into `## [<v>] - <date>` and leaves a fresh `Nothing yet.`; a
 version that already has a section is left as it is; an empty Unreleased becomes "Maintenance release". The workflow
 token needs `contents: write` (declared in the workflow; the repository default is read-only). The repository is
 private, so Actions minutes count (macOS at 10x).
 
-Tests: `tests/test_release.py` (bump, first-release rule, numeric tag order, CHANGELOG rewrite and notes).
+## Installers
+
+The same scheme as AskrGarden (`../TreeGenerator`, `packaging/askrgarden.iss`): keep the two in step.
+
+| System | File | Made by | What it does |
+| --- | --- | --- | --- |
+| Windows | `pbrokkr-<v>-windows-x64-setup.exe` | Inno Setup 6 (`packaging/pbrokkr.iss`, on the runner; installed with Chocolatey if the image lacks it) | installs the PyInstaller folder for the current user by default (`{autopf}`, no administrator; the first page offers all users), Start menu entry, optional desktop icon, uninstaller in Settings > Apps, English or Portuguese wizard. A fixed `AppId` makes a newer installer replace the old version; `_internal` is cleared first so two versions' libraries never mix. The library and the settings live outside the program folder and are never touched |
+| macOS | `pbrokkr-<v>-macos-arm64.dmg` | `hdiutil` from `dist/PBrokkR.app` (the spec's `BUNDLE`, macOS only) | disk image with `PBrokkR.app`, an `Applications` link to drag it onto and *Add pbrokkr-cli to PATH.command*. `LSUIElement` keeps the app out of the Dock (it is a local server; the window is the browser's). Both programs are in `Contents/MacOS`; PyInstaller places the data under `Contents/Resources` with links from `Contents/Frameworks`, so the `web/` and `presets/` lookups work unchanged |
+
+The workflow checks each installer before release: Windows installs silently (`/VERYSILENT /CURRENTUSER`) into the
+runner's temp folder, runs the installed `pbrokkr-cli --version` and a procedural `generate`, checks the PATH entry,
+uninstalls and checks the folder and the PATH entry are gone; macOS mounts the `.dmg` and runs `--version` and a
+`generate` from the app inside it. Linux keeps the zip only.
+
+## The command line on the PATH
+
+| Download | How | Checked by the workflow |
+| --- | --- | --- |
+| Windows installer | task `addtopath` (ticked by default): `[Code]` in `pbrokkr.iss` appends `{app}` to `HKCU\Environment\Path` (HKLM for an all-users install) as `REG_EXPAND_SZ`, once; unticking it on an upgrade or uninstalling removes it. `ChangesEnvironment=yes` tells running programs | silent install puts the folder on the user PATH; uninstall takes it out |
+| Windows zip | `add-to-path.cmd` (`/remove`): reads and writes `HKCU\Environment\Path` raw (`DoNotExpandEnvironmentNames`), so `%VAR%` entries survive, then a dummy `SetEnvironmentVariable` broadcasts the change | add and remove on the runner |
+| macOS disk image | `Add pbrokkr-cli to PATH.command`, a copy of `add-to-path.sh`: finds `PBrokkR.app` in `/Applications` or `~/Applications` (never the mounted image) | from the mounted image, with a fake home: `zsh -l` then runs `pbrokkr-cli --version` |
+| macOS / Linux zip | `add-to-path.sh` (`--remove`): adds the script's own folder | add and remove with a fake home |
+
+The shell script writes one line ending with the marker `# pbrokkr-cli (added by PBrokkR)` to the start-up files
+(macOS `~/.zprofile` + `~/.bash_profile` if present; Linux `~/.profile` + `~/.bashrc` / `~/.zshrc` if present);
+running it again replaces the line, `--remove` deletes it. No symlink in `/usr/local/bin`: that needs an
+administrator password on Apple Silicon Macs.
+
+Tests: `tests/test_release.py` (bump, first-release rule, numeric tag order, CHANGELOG rewrite and notes; the
+installer script, the spec and the workflow agree on names and the fixed `AppId`; the PATH task is ticked by default;
+`add-to-path.cmd` has CRLF; `add-to-path.sh` adds one line and removes it, under any `sh`, Git Bash included).
 
 ## Open points
 
-Code signing (SmartScreen / Gatekeeper warnings), a macOS `.app` bundle, an installer, auto-update, and opening the
-Linux and macOS builds on a desktop are not done: roadmap item `recheck-in-future/desktop-app`.
+Code signing (SmartScreen / Gatekeeper warnings), auto-update, and opening the Linux and macOS builds (and the
+`.dmg`) on a desktop are not done: roadmap item `recheck-in-future/desktop-app`.

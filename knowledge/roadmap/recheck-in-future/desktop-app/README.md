@@ -31,7 +31,7 @@ Product doc: `knowledge/product/desktop-release.md`. Change bundle:
 ## Leftovers
 
 - The windowed `pbrokkr` was not double-clicked on a machine without Python (the CI smoke test runs `pbrokkr-cli`).
-- Linux and macOS builds are only smoke-tested in CI, never opened on a desktop; macOS ships a plain folder, not a
-  `.app` bundle.
+- Linux and macOS builds (and the macOS `.dmg` / `PBrokkR.app`) are only smoke-tested in CI, never opened on a
+  desktop.
 - Unsigned programs: SmartScreen and Gatekeeper warn on first start. A certificate is an owner decision.
-- No installer and no auto-update.
+- No auto-update. (The Windows installer and the macOS disk image came in 1.0.2, after AskrGarden's.)

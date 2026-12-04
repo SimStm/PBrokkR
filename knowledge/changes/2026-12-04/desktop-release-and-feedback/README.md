@@ -106,3 +106,31 @@ Bash); `ui_smoke.py` 25/25; README screenshots refreshed; docs build passed.
 
 Follow-up: the run warns that `actions/checkout@v4`, `setup-python@v5`, `upload-artifact@v4` and
 `download-artifact@v4` target the deprecated Node.js 20; move them to their Node 24 majors.
+
+## Follow-up 3: installers, and the PATH scripts standardised on AskrGarden's
+
+Owner request (same day): make Windows and macOS installers too, not only the zips; and add the CLI to the PATH the
+way AskrGarden does, to standardise the two programs.
+
+- `packaging/pbrokkr.iss` (Inno Setup 6), ported from AskrGarden's `askrgarden.iss` with its own fixed `AppId`
+  `{E3B57020-1102-4BF9-BE35-CD7F77E35F55}` (never change it): per-user install by default, Start menu, optional
+  desktop icon, the `addtopath` task ticked by default (Pascal `[Code]`: user PATH, or system PATH for all users;
+  removed on uninstall or when unticked on upgrade), English / Portuguese wizard.
+- `packaging/pbrokkr.spec` also wraps the folder as `dist/PBrokkR.app` on macOS (`BUNDLE`, `LSUIElement`, the version
+  read from `pbrgen/__init__.py`); the workflow makes `pbrokkr-<v>-macos-arm64.dmg` with the app, an `Applications`
+  link and *Add pbrokkr-cli to PATH.command*.
+- The PATH scripts of follow-up 2 (`packaging/path/`: a `.ps1` with two `.cmd` wrappers, `~/.local/bin` launchers)
+  are replaced by AskrGarden's pair: `packaging/add-to-path.cmd` (`/remove`) and `packaging/add-to-path.sh`
+  (`--remove`, one marked line in the shell start-up files, finds `PBrokkR.app` in `/Applications`).
+- `release.yml` gains the "Windows installer" step (build, silent install, installed `--version` + `generate`, PATH
+  entry present, uninstall, PATH entry gone, then `add-to-path.cmd` add / remove) and the "macOS disk image" step
+  (build the dmg, mount it, run the CLI from it, the `.command` with a fake home), as AskrGarden's; the release
+  publishes `release/*`.
+- Tests: `tests/test_release.py` ported from AskrGarden's (`test_installers_match_the_workflow`,
+  `test_downloads_carry_the_path_scripts`, `test_add_to_path_sh_adds_and_removes_one_line`, which now runs on Windows
+  too under Git Bash).
+- Docs: `packaging/README.md` (both languages), `docs/site/guide/install.md` (en, pt-BR), `README.md`, `AGENTS.md`,
+  `knowledge/product/desktop-release.md`, roadmap `recheck-in-future/desktop-app`.
+
+Inno Setup is not installed on the development machine (nothing goes on C:), so the installer is built and
+exercised only on the runner.
