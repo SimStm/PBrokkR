@@ -134,3 +134,10 @@ way AskrGarden does, to standardise the two programs.
 
 Inno Setup is not installed on the development machine (nothing goes on C:), so the installer is built and
 exercised only on the runner.
+
+Release 1.0.2: run 47405362995. The first attempt lost the macOS job (GitHub: "not acquired by Runner ... capacity
+constraints" for macOS arm64, after 15 min with no step); `gh run rerun --failed` ran it and published. All checks
+passed on the runners: Windows installed `pbrokkr-cli --version` = `PBrokkR 1.0.2`, PATH entry added and removed,
+`add-to-path.cmd` added and removed; macOS ran the CLI from the mounted dmg and the `.command` PATH script. Assets: the
+three zips, `pbrokkr-1.0.2-windows-x64-setup.exe` (22 MB), `pbrokkr-1.0.2-macos-arm64.dmg` (30 MB), `SHA256SUMS.txt`
+(the setup's checksum verified after download).
