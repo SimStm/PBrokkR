@@ -7,6 +7,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.0.2] - 2026-12-04
+
 A Windows installer and a macOS disk image next to the zips, and the CLI on the PATH the same way as AskrGarden.
 OKF: [`knowledge/changes/2026-12-04/desktop-release-and-feedback/`](knowledge/changes/2026-12-04/desktop-release-and-feedback/README.md)
 
