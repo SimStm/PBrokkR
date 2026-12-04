@@ -42,7 +42,7 @@ Each layer gets its own seed (`proc_seed` + its position), so they do not line u
 ## On the command line
 
 ```powershell
-.\pbrgen.cmd generate --kind procedural -p proc_bubbles --size 2048 --set proc_seed=7 -o out\bubbles
+pbrokkr-cli generate --kind procedural -p proc_bubbles --size 2048 --set proc_seed=7 -o out\bubbles
 ```
 
 `--size` sets the resolution, since there is no input to take it from.

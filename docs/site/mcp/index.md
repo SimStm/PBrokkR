@@ -15,7 +15,7 @@ and the agent calls `preview`, then `generate`, with the right parameters.
 
 | Tool | What it does |
 | --- | --- |
-| `generate` | Writes the maps of one image, or of a procedural height, like `pbrgen generate` |
+| `generate` | Writes the maps of one image, or of a procedural height, like `pbrokkr-cli generate` |
 | `batch` | The same for every image of a folder |
 | `preview` | Returns a small picture (lit, a contact sheet, or one map) without writing files |
 | `list_params`, `describe_param` | The parameters and their help, in English or Portuguese |
@@ -34,7 +34,26 @@ with the same parameters.
 The server talks over **stdio**: the agent's program starts it and exchanges messages through its input and output.
 You do not run it by hand; you add it to the agent's configuration.
 
-Every agent needs the same three things. Replace `C:\Tools\PBRGenerator` with the folder where PBrokkR is.
+With the downloaded program ([Install](/guide/install)), the agent starts `pbrokkr-cli` with the argument `mcp`, and
+nothing else is needed. Replace `C:\Tools\PBrokkR` with the folder you unzipped:
+
+::: code-group
+
+```text [Windows]
+command   C:\Tools\PBrokkR\pbrokkr-cli.exe
+args      mcp
+```
+
+```text [macOS / Linux]
+command   /opt/pbrokkr/pbrokkr-cli
+args      mcp
+```
+
+:::
+
+From the source code, the agent starts the Python of the project's virtual environment, with three things. Replace
+`C:\Tools\PBRGenerator` with the folder of the checkout. The pages of each agent below show this form; for the
+downloaded program, use the command above and leave out `PYTHONPATH`.
 
 ::: code-group
 
@@ -75,8 +94,8 @@ folder other than the one set in the app's Preferences.
 
 ## If it does not connect
 
-1. Run the command yourself in a terminal: it should print one line that starts with `pbrgen mcp` and then wait.
+1. Run the command yourself in a terminal: it should print one line that starts with `PBrokkR MCP` and then wait.
    Press `Ctrl+C` to stop it.
-2. `No module named pbrgen`: `PYTHONPATH` is missing or points to the wrong folder.
+2. `No module named pbrgen` (source form only): `PYTHONPATH` is missing or points to the wrong folder.
 3. The path has spaces: keep it as one string in the configuration, with no extra quotes inside.
 4. Check with the test in [Any stdio client](/mcp/generic#test-by-hand).

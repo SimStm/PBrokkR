@@ -15,8 +15,22 @@ The product is now called **PBrokkR** (the package and the command stay `pbrgen`
 again at 1.0.0. The entries below this one are the versions of PBRGenerator (`pbrgen`) before the rename. The AskrGarden improvements
 arrive: a desktop-like shell, a user library, a texture pack; plus an MCP server and a documentation site.
 OKF: [`knowledge/changes/2026-12-04/pbrokkr-desktop-shell-library-mcp-docs/`](knowledge/changes/2026-12-04/pbrokkr-desktop-shell-library-mcp-docs/README.md)
+and, for the programs, the release and feedback,
+[`knowledge/changes/2026-12-04/desktop-release-and-feedback/`](knowledge/changes/2026-12-04/desktop-release-and-feedback/README.md)
 
 ### Added
+
+- **Desktop programs**: `pbrokkr` (double-click: server + app window, one instance, stops when the window closes)
+  and `pbrokkr-cli` (the command line under its release name), built with PyInstaller (`packaging/pbrokkr.spec`) for
+  Windows, Linux and macOS. Source launchers `pbrokkr.cmd` / `.sh` and `pbrokkr-cli.cmd` / `.sh`; `serve
+  --exit-when-closed`; window heartbeat (`POST /api/heartbeat`, `/api/bye`).
+- **Release workflow** (`.github/workflows/release.yml`), started by hand with patch / minor / major: writes the
+  version into the app, tests, builds and smoke-tests on three systems, then tags `vX.Y.Z` and publishes a GitHub
+  release with one zip per system and SHA-256 sums. `scripts/release.py` (next, apply, notes).
+- **Feedback**: Help > Leave your feedback (`Ajuda > Deixe seu Feedback`): name, e-mail, kind, 1-5 stars, comments
+  and optional liked / disliked; relayed by the local server to the author's feedback API (`POST /api/feedback`)
+  with an idempotency key. The only network request of the app, and only on Send.
+- Tests `test_feedback.py`, `test_release.py`; a feedback check in the UI smoke test (25 checks).
 
 - **Desktop-like shell**: menu bar (File, Edit, View, Help), command palette (`Ctrl+K`), keyboard shortcuts, panels
   that dock, stack as tabs, maximise and close; a dragged border pushes its neighbours in cascade; a tab dropped on a
@@ -39,11 +53,14 @@ OKF: [`knowledge/changes/2026-12-04/pbrokkr-desktop-shell-library-mcp-docs/`](kn
 - URL options `layout`, `show`, `cmd`; README screenshots of the save dialog, the palette and two layouts.
 - Tests: `test_pack.py`, `test_library.py`, `test_mcp.py`, `test_layout_js.py`, `test_docs.py`, `test_askrgarden_contract.py`; the UI smoke test has
   24 checks. Rule `knowledge/rules/browser-tests.md`.
-- Roadmap: `desktop-app` and `web-publication` (pending); `mcp-server`, `desktop-shell-and-library`, `docs-site`
+- Roadmap: `web-publication` (pending); `mcp-server`, `desktop-shell-and-library`, `docs-site`
   and `texture-pack-export` (recheck-in-future).
 
 ### Changed
 
+- Commands are written `pbrokkr-cli ...` in the docs, the README, "Copy CLI", `--help` and the MCP tool texts;
+  `pbrgen.cmd` / `pbrgen.sh` / `python -m pbrgen` still work. `--version` prints `PBrokkR <version>`.
+- Roadmap `desktop-app` moved to recheck-in-future (signing, macOS bundle, desktop checks on Linux / macOS left).
 - The app saves **materials** to the library instead of presets to `presets/`; web exports default to
   `<library>/exports/<prefix>/`; session uploads live in `<library>/.cache/session/`.
 - Toolbars and forms reflow by the width of their panel (container queries), so nothing overlaps in a narrow panel.

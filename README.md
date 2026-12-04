@@ -84,12 +84,30 @@ saves the exact parameters it used, so any result can be reproduced byte for byt
 - **Library**: a folder you choose (default `Documents/PBrokkR`) with materials by category, thumbnails, exports
   and layouts; the bundled presets are read-only examples.
 - **Texture pack**: one `.pbrpack` file that AskrGarden imports into a PBR material.
-- **MCP server**: `pbrgen mcp` gives an AI agent the same commands as the CLI and the app.
-- **Same bytes everywhere**: the web export, `pbrgen generate` and the MCP `generate` tool with the same parameters
+- **Desktop programs**: `pbrokkr` (the app window) and `pbrokkr-cli` (the command line), built with PyInstaller and
+  published by a manual GitHub Actions release for Windows, Linux and macOS.
+- **Feedback**: **Help > Leave your feedback** sends a 1-5 star rating, a kind and comments to the author; the only
+  network request PBrokkR makes, and only on **Send**.
+- **MCP server**: `pbrokkr-cli mcp` gives an AI agent the same commands as the CLI and the app.
+- **Same bytes everywhere**: the web export, `pbrokkr-cli generate` and the MCP `generate` tool with the same parameters
   write identical files.
 - **Reproducible runs**: `<prefix>_params.json` next to every output is itself a preset.
 
 ## Install
+
+PBrokkR ships as two programs in one folder: **`pbrokkr`**, the app (double-click: it opens its window and stops when
+the window is closed; a second start opens another window on the running app), and **`pbrokkr-cli`**, the command line
+(`pbrokkr-cli generate`, `batch`, `params`, `macros`, `preset`, `serve`, `mcp`).
+
+### Download (no Python needed)
+
+Each [GitHub release](https://github.com/SimStm/PBRGenerator/releases) has one zip per system:
+`pbrokkr-<version>-windows-x64.zip`, `-linux-x64.zip` and `-macos-arm64.zip`, plus `SHA256SUMS.txt`. Unzip anywhere
+and run `pbrokkr` (`pbrokkr.exe`). Nothing is written to that folder: the work goes to the library and the settings to
+the user's config folder (`%APPDATA%\PBrokkR`, where the windowed app also writes `pbrokkr.log`). The programs are not
+code-signed yet, so Windows SmartScreen and macOS Gatekeeper ask for confirmation on the first start.
+
+### From source
 
 Requirements: Python 3.10 or newer (developed on 3.13). Everything stays inside the repository folder: the virtual
 environment in `.venv/`, the pip cache in `.cache/`. Nothing is installed globally.
@@ -115,19 +133,35 @@ PIP_CACHE_DIR="$PWD/.cache/pip" .venv/bin/python -m pip install -r requirements.
 
 `requirements.txt` lists numpy, Pillow and pytest (tests only).
 
-`pbrgen.cmd` (Windows) and `pbrgen.sh` (macOS, Linux, Git Bash) run pbrgen with this venv from any folder;
-`python -m pbrgen` does the same from the repository root.
+From source, `pbrokkr.cmd` / `pbrokkr.sh` open the app window and `pbrokkr-cli.cmd` / `pbrokkr-cli.sh` are the command
+line, with this venv, from any folder. In this README `pbrokkr-cli` stands for either the release program or that
+launcher. The older `pbrgen.cmd` / `pbrgen.sh` and `python -m pbrgen` still work and take the same commands.
+
+### Building and releasing
+
+```powershell
+$env:PIP_CACHE_DIR = "$PWD\.cache\pip"; $env:PYINSTALLER_CONFIG_DIR = "$PWD\.cache\pyinstaller"
+.venv\Scripts\python -m pip install -r requirements-build.txt      # PyInstaller, build-time only
+.venv\Scripts\python -m PyInstaller --noconfirm --clean packaging\pbrokkr.spec   # -> dist\pbrokkr\
+```
+
+Releases are made only by hand: **Actions > Release > Run workflow**, choosing `patch`, `minor` or `major`
+(`gh workflow run release.yml -f bump=patch`). The workflow (`.github/workflows/release.yml`) decides the version
+(the first release is the version in `pbrgen/__init__.py`; later ones bump the highest `v*` tag), writes it into the
+app and the CHANGELOG, runs the tests, builds and smoke-tests the programs on Windows, Linux and macOS, and only when
+all pass commits `Release vX.Y.Z` to `main`, tags it and publishes the release with the zips. Write the changes under
+`## [Unreleased]` in `CHANGELOG.md`: they become the release notes.
 
 ## Quick start: web app
 
 ```powershell
-.\pbrgen.cmd serve --app           # its own window (Edge or Chrome app mode); http://127.0.0.1:8765, local only
-.\pbrgen.cmd serve --open          # a normal browser tab instead; --port to change the port
-.\pbrgen.cmd serve --app --library D:\Textures\PBrokkR    # another library folder for this session
+pbrokkr-cli serve --app           # its own window (Edge or Chrome app mode); http://127.0.0.1:8765, local only
+pbrokkr-cli serve --open          # a normal browser tab instead; --port to change the port
+pbrokkr-cli serve --app --library D:\Textures\PBrokkR    # another library folder for this session
 ```
 
 ```sh
-./pbrgen.sh serve --app
+pbrokkr-cli serve --app
 ```
 
 The interface is in Portuguese by default; **PT / EN** in the top bar switches it (the choice is remembered).
@@ -173,19 +207,19 @@ The URL keeps the state, so a view can be bookmarked on the same machine:
 
 ```powershell
 # One image. -p takes a JSON path or a name in presets/. Outputs are named after the input.
-.\pbrgen.cmd generate rock.jpg -p photo_rock -o out\rock --sheet
+pbrokkr-cli generate rock.jpg -p photo_rock -o out\rock --sheet
 
 # Override any parameter (lists as comma-separated numbers); --kind and --size are shortcuts.
-.\pbrgen.cmd generate foam.png -p foam_mat --set normal_convention=directx --set ao_radii=4,12,32 --size 512
+pbrokkr-cli generate foam.png -p foam_mat --set normal_convention=directx --set ao_radii=4,12,32 --size 512
 
 # Every image of a folder or glob.
-.\pbrgen.cmd batch "textures\*_Albedo.jpg" -p photo_rock -o out\batch
+pbrokkr-cli batch "textures\*_Albedo.jpg" -p photo_rock -o out\batch
 
 # The simple-mode controls from the command line: same result as the web app's simple mode.
-.\pbrgen.cmd generate rock.jpg -p photo_rock --macro relief_depth=1.4 --macro crevices=0.8 --macro seamless=on
+pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.4 --macro crevices=0.8 --macro seamless=on
 
 # Reproduce a run exactly.
-.\pbrgen.cmd generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
+pbrokkr-cli generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
 ```
 
 On macOS / Linux use `./pbrgen.sh` and forward slashes.
@@ -207,7 +241,7 @@ The **library** is one folder: `Documents/PBrokkR` by default, changed in **File
 
 - **Save material** (`Ctrl+S`) asks for a name and a **category**: click a suggestion or type any name (a new name
   makes a new sub-folder). The thumbnail is rendered at that moment. "Another folder…" saves anywhere.
-- A material file is a preset: `pbrgen generate -p <library>/materials/rock/cliff.json` works.
+- A material file is a preset: `pbrokkr-cli generate -p <library>/materials/rock/cliff.json` works.
 - The presets in `presets/` appear as read-only **Examples**; saving one puts a copy in your library.
 - The app has its own file dialog (the same on every system), with thumbnails and a path field.
 
@@ -237,7 +271,7 @@ Set with `input_kind` (`--kind` on the CLI, the kind cards in the app).
 ### Procedural heights
 
 `input_kind = procedural` (the "Gerar (procedural)" card in the app, `--kind procedural` or a `proc_*` preset on the
-CLI, where INPUT may be left out: `pbrgen generate --kind procedural -p proc_bubbles --size 1024 -o out\foam`)
+CLI, where INPUT may be left out: `pbrokkr-cli generate --kind procedural -p proc_bubbles --size 1024 -o out\foam`)
 generates the height with `pbrgen/procedural/` (numpy only), then runs the usual pipeline, so normal, AO, tone,
 slope and the engine profiles work unchanged. Every generator tiles by construction and is deterministic for
 `proc_seed`; sizes are px at `reference_size` and the noise is drawn on a fixed 1024 grid, so the 512 px preview
@@ -312,9 +346,9 @@ advanced mode filtered to the parameters that control moves, marked "macro".
 | `seamless` | on / off | the preset's | `seam_mode` |
 | `invert` | on / off | off | `height_invert` |
 
-`pbrgen macros` prints the exact list. The macros live in `pbrgen/macros.py` and are mirrored line for line in
+`pbrokkr-cli macros` prints the exact list. The macros live in `pbrgen/macros.py` and are mirrored line for line in
 `web/macros.js`; both use only `+ - * /` and `floor`, so Python and JavaScript give bit-identical values, and a
-simple-mode result is reproducible with `pbrgen generate --macro`.
+simple-mode result is reproducible with `pbrokkr-cli generate --macro`.
 
 **Advanced mode** shows all 65 parameters in their groups. "?" opens the help of a parameter: what it does, the maps
 it affects, the typical range, a tip and the default. The search box filters by name or description in either
@@ -371,11 +405,11 @@ pbrgen mcp [--library DIR]
 | `proc_foam_mix` | billows + ropes (multiply) + bubbles (max): a procedural foam mat |
 
 A preset is a flat JSON object with any subset of the parameters; missing keys take the defaults, unknown keys are an
-error. Save new ones with `pbrgen preset new` or "Save as preset" in the app.
+error. Save new ones with `pbrokkr-cli preset new` or "Save as preset" in the app.
 
 ## Parameters
 
-102 parameters in 17 groups. `pbrgen params` (or `--lang pt`) prints them all with their help; the web app shows the
+102 parameters in 17 groups. `pbrokkr-cli params` (or `--lang pt`) prints them all with their help; the web app shows the
 same text, from the same source.
 
 | Group | Parameters |
@@ -536,7 +570,7 @@ Engine notes:
 generator, sibling project) imports it into a PBR Material node in one step.
 
 ```powershell
-.\pbrgen.cmd generate --kind procedural -p proc_ropes --pack bark -o out\bark
+pbrokkr-cli generate --kind procedural -p proc_ropes --pack bark -o out\bark
 ```
 
 | Parameter | Meaning |
@@ -567,7 +601,7 @@ an EXR height. Format: [`knowledge/product/texture-pack.md`](knowledge/product/t
 
 ## MCP server for AI agents
 
-`pbrgen mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) server over stdio (standard library
+`pbrokkr-cli mcp` is a [Model Context Protocol](https://modelcontextprotocol.io/) server over stdio (standard library
 only). It gives an agent twelve tools, each documented in its own description: `generate`, `batch`, `preview`
 (returns a picture, writes nothing), `list_params`, `describe_param`, `list_presets`, `get_preset`, `list_macros`,
 `list_profiles`, `get_library`, `list_materials`, `save_material`. `generate` writes the same bytes as the command
@@ -618,7 +652,7 @@ from pbrgen import params, pipeline
 
 p = params.load_json("presets/photo_rock.json")        # or params.Params(input_kind="photo", ...)
 maps = pipeline.run(p, "rock.jpg")                     # {name: float32 array in [0, 1]}
-pipeline.write_outputs(maps, "out/rock", p)            # same files as `pbrgen generate`
+pipeline.write_outputs(maps, "out/rock", p)            # same files as `pbrokkr-cli generate`
 params.save_json(p, "out/rock/rock_params.json")
 
 # In memory: run_array takes an (H, W) or (H, W, C) float array; a cache dict reuses the slow stages.
@@ -655,10 +689,14 @@ pbrgen/
   library.py           user library: materials, categories, layouts, settings
   thumbnail.py         material thumbnails
   pack.py              .pbrpack texture packs (AskrGarden)
-  mcp_server.py        MCP server over stdio (pbrgen mcp)
-  server.py            local JSON API (stdlib http.server, 127.0.0.1) + static files
+  mcp_server.py        MCP server over stdio (pbrokkr-cli mcp)
+  server.py            local JSON API (stdlib http.server, 127.0.0.1) + static files, window presence
+  desktop.py           entry points of the pbrokkr (app window) and pbrokkr-cli programs
+  feedback.py          Help > Leave feedback: relays the form to the author's feedback API
   sheet.py, synthetic.py  contact sheets, synthetic test heights
 presets/               JSON presets
+packaging/             PyInstaller spec and entry scripts of pbrokkr / pbrokkr-cli
+.github/workflows/     release.yml: the manual release (version, build, tag, GitHub release)
 web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/,
                        shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, api.js (the desktop shell)
 docs/site/             VitePress user documentation (en + pt-BR)
@@ -698,9 +736,11 @@ More detail: [`knowledge/product/architecture.md`](knowledge/product/architectur
 ```
 
 - Browser scripts run **one at a time** (they share a lock file and kill their browser's process tree when done).
-- `tests/test_server.py` checks that a web export and `pbrgen generate` write the same bytes; `tests/test_mcp.py`
+- `tests/test_server.py` checks that a web export and `pbrokkr-cli generate` write the same bytes; `tests/test_mcp.py`
   does the same for the MCP `generate` tool; `tests/test_pack.py` for the texture pack; `tests/test_library.py`,
-  `tests/test_layout_js.py` and `tests/test_docs.py` cover the library, the dock layout and the documentation site.
+  `tests/test_layout_js.py` and `tests/test_docs.py` cover the library, the dock layout and the documentation site;
+  `tests/test_feedback.py` the feedback relay (against a fake API) and the window presence; `tests/test_release.py`
+  the release version rule and CHANGELOG rewrite.
 - `tests/test_macros.py` checks `pbrgen/macros.py` against `tests/fixtures/macro_cases.json`, and `web/macros.js`
   through Node when Node is installed (`tests/js/check_macros.mjs`). Rebuild the fixture with
   `scripts/make_macro_fixture.py` after changing a macro. It also checks that every parameter has help in both
@@ -735,14 +775,13 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
 - The UI smoke test drives the main controls, not every one of them.
 - Procedural layers share one parameter set per generator: two bubble layers with different radii are not
   possible yet.
-- There is no double-click program yet: the app starts from the launcher (`serve --app`). Packaging is the
-  roadmap item `desktop-app`.
 - PBrokkR is not published on the web; `web-publication` holds the design notes.
-- `pbrgen generate` reports no progress while it runs and cannot be cancelled cleanly (`cli-progress-and-cancel`).
+- `pbrokkr-cli generate` reports no progress while it runs and cannot be cancelled cleanly (`cli-progress-and-cancel`).
 
 Delivered in PBrokkR 1.0.0 with named leftovers (see `knowledge/roadmap/recheck-in-future/`): the desktop shell and library
 (some dialogs not yet seen in a browser), the MCP server (not yet tried inside each agent), the texture pack (not yet
-imported in AskrGarden's editor) and the documentation site (not published).
+imported in AskrGarden's editor), the documentation site (not published) and the desktop programs (unsigned, the
+Linux and macOS builds not yet opened on a desktop, no auto-update).
 
 ## For contributors and agents
 

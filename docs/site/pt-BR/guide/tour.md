@@ -53,7 +53,7 @@ mostra o atalho quando existe um, então a paleta também é onde você aprende 
 ## Ajuda em cada parâmetro
 
 No modo Avançado, cada parâmetro tem um botão `?`. Ele abre uma explicação curta, uma dica prática, a faixa típica e os
-mapas que o parâmetro muda. Os textos são os mesmos de [Parâmetros](/pt-BR/reference/params) e de `pbrgen params`.
+mapas que o parâmetro muda. Os textos são os mesmos de [Parâmetros](/pt-BR/reference/params) e de `pbrokkr-cli params`.
 
 ![Modo avançado com a ajuda da força do normal aberta](/images/app_advanced_help.jpg)
 

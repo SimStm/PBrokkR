@@ -32,6 +32,10 @@ API (JSON unless noted)
                                     out_dir, default <library>/exports/<prefix>/ -> paths, warnings
   POST /api/export/status           {upload_id, params, out_dir} -> {fresh}: true when that folder already holds
                                     exactly this export (the UI then disables its Export button)
+  POST /api/feedback                {key, type, rating, email, name, comment, liked, disliked, locale} -> relayed to
+                                    the author's feedback API (pbrgen/feedback.py) -> {status, id}
+  POST /api/heartbeat, /api/bye     the page says it is open / closing; with exit_when_closed (the desktop
+                                    program) the server stops when its window is gone
 
 User files live in the library folder (pbrgen/library.py), outside the app folder. Absolute paths are allowed
 because the server is local and single-user; it answers only local Host and Origin headers.
@@ -55,7 +59,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 from PIL import Image
 
-from . import __version__, filters, io, pipeline, procedural, profiles, thumbnail
+from . import __version__, feedback, filters, io, pipeline, procedural, profiles, thumbnail
 from .library import APP_NAME, IMAGE_EXTENSIONS, Library, LibraryError, inside, is_abs, posix
 from .params import Params, describe, strip_meta
 
@@ -75,6 +79,32 @@ class ApiError(Exception):
         self.status = status
 
 
+class Presence:
+    """When the page last said it was open (POST /api/heartbeat) and whether it said it was closing (/api/bye)."""
+
+    def __init__(self):
+        self.started = time.monotonic()
+        self.last_beat = None
+        self.bye_at = None
+
+    def beat(self):
+        self.last_beat, self.bye_at = time.monotonic(), None
+
+    def bye(self):
+        self.bye_at = time.monotonic()
+
+    def gone(self, now=None, idle_s=150.0, bye_grace_s=10.0, first_s=180.0):
+        """True when no page is left: a goodbye not followed by a heartbeat within bye_grace_s (a reload sends a
+        heartbeat at once), no heartbeat for idle_s (background windows throttle timers to about one a minute), or no
+        page at all first_s after the start."""
+        now = time.monotonic() if now is None else now
+        if self.bye_at is not None and now - self.bye_at > bye_grace_s:
+            return True
+        if self.last_beat is None:
+            return now - self.started > first_s
+        return now - self.last_beat > idle_s
+
+
 class AppState:
     """Uploads and per-upload stage caches. One user, local: a lock serialises the runs."""
 
@@ -87,6 +117,7 @@ class AppState:
         self.lock = threading.Lock()
         self.run_count = 0  # preview runs served (diagnostics, UI smoke test)
         self.export_count = 0  # full-resolution exports written
+        self.presence = Presence()
         # Procedural runs have no upload: one shared entry holds their stage caches.
         self.procedural = {"path": None, "name": None, "stem": "proc", "image": None, "preview_cache": {},
                            "export_cache": {}, "thumb_cache": {}}
@@ -553,6 +584,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, state.upload_info(path[len("/api/uploads/"):]))
             if method == "POST" and path == "/api/upload":
                 return self._send(200, state.add_upload(self._read_body(), self.headers.get("X-Filename")))
+            if method == "POST" and path == "/api/heartbeat":
+                state.presence.beat()
+                return self._send(200, {"ok": True})
+            if method == "POST" and path == "/api/bye":
+                state.presence.bye()
+                return self._send(200, {"ok": True})
+            if method == "POST" and path == "/api/feedback":
+                return self._feedback()
             if method == "POST" and path == "/api/run":
                 return self._send(200, run_preview(state, self._json_body()))
             if method == "POST" and path == "/api/export":
@@ -564,6 +603,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(exc.status, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001 - report, keep serving
             return self._send(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(exc).__name__}: {exc}"})
+
+    def _feedback(self):
+        try:
+            return self._send(201, feedback.send(self._json_body()))
+        except feedback.FeedbackError as exc:
+            return self._send(exc.status, {"error": exc.code, "detail": exc.detail, "retry_after": exc.retry_after})
 
     def _static(self, path):
         relative = "index.html" if path in ("", "/") else path.lstrip("/")
@@ -631,12 +676,38 @@ def open_app(url, app=False):
     return "browser"
 
 
-def serve(port=8765, open_browser=False, app=False, library=None):
+def running_instance(port):
+    """The URL of a PBrokkR server already answering on this port, else None."""
+    import urllib.request
+    url = f"http://127.0.0.1:{port}/"
+    try:
+        with urllib.request.urlopen(url + "api/settings", timeout=2) as response:
+            return url if json.loads(response.read()).get("name") == APP_NAME else None
+    except (OSError, ValueError):
+        return None
+
+
+def watch_presence(server, period_s=5.0, **limits):
+    """Stops the server once its page is gone (Presence.gone); runs in a daemon thread."""
+    def loop():
+        while not server.state.presence.gone(**limits):
+            time.sleep(period_s)
+        server.shutdown()
+    thread = threading.Thread(target=loop, name="presence", daemon=True)
+    thread.start()
+    return thread
+
+
+def serve(port=8765, open_browser=False, app=False, library=None, exit_when_closed=False):
+    """Runs the web app. exit_when_closed (the desktop program): stop when the window is closed."""
     server = make_server(port, library=library)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    print(f"{APP_NAME} on {url}  (Ctrl+C to stop; your files are in {server.state.library.root})", flush=True)
+    stop = "close the window to stop" if exit_when_closed else "Ctrl+C to stop"
+    print(f"{APP_NAME} on {url}  ({stop}; your files are in {server.state.library.root})", flush=True)
     if open_browser or app:
         threading.Timer(0.5, open_app, (url, app)).start()
+    if exit_when_closed:
+        watch_presence(server)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

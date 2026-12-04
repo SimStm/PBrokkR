@@ -4,6 +4,7 @@
 import { api, postJson } from "./api.js";
 import { Dock } from "./dock.js";
 import { confirmDialog, el, fileDialog, openDialog, promptDialog, saveMaterialDialog } from "./dialogs.js";
+import { feedbackDialog } from "./feedback.js";
 import { language, t } from "./i18n.js";
 import { PANELS, PRESETS, addPanel, checkLayout, layoutFile, loadLayout, parseLayoutFile, removePanel } from "./layout.js";
 import { LibraryPanel, MATERIAL_DRAG_TYPE } from "./library.js";
@@ -267,6 +268,11 @@ export function initWorkspace(app) {
     });
   }
 
+  async function feedback() {
+    const result = await feedbackDialog({ version: state.settings.version });
+    if (result?.sent) app.setStatus(t(result.status === 200 ? "feedback.again" : "feedback.thanks"));
+  }
+
   function shortcuts() {
     openDialog({
       title: t("cmd.shortcuts"), id: "shortcuts-dialog",
@@ -307,6 +313,7 @@ export function initWorkspace(app) {
     command("langPt", () => app.setLang("pt"), { checked: () => language() === "pt" }),
     command("langEn", () => app.setLang("en"), { checked: () => language() === "en" }),
     command("shortcuts", shortcuts),
+    command("feedback", feedback),
     command("about", about),
   ];
   const menus = () => [
@@ -324,7 +331,7 @@ export function initWorkspace(app) {
       "-",
       { title: t("menu.language"), items: ["langPt", "langEn"] },
       "-", "palette"] },
-    { title: t("menu.help"), items: ["shortcuts", "about"] },
+    { title: t("menu.help"), items: ["shortcuts", "-", "feedback", "-", "about"] },
   ];
   const shell = new Shell($("menubar"), commands, menus);
 
@@ -352,6 +359,13 @@ export function initWorkspace(app) {
     library.retitle();
     refreshStatusBar();
   }
+
+  // Presence: the desktop program (pbrokkr) stops its server once no window has sent a heartbeat for a while, or
+  // shortly after the last window says goodbye (pbrgen/server.py, Presence). A plain `serve` ignores both.
+  const beat = () => fetch("/api/heartbeat", { method: "POST" }).catch(() => {});
+  beat();
+  setInterval(beat, 15000);
+  window.addEventListener("pagehide", () => navigator.sendBeacon?.("/api/bye"));
 
   refreshStatusBar();
   library.refresh();

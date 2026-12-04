@@ -13,7 +13,7 @@ Gera os mapas de uma imagem (ou de um gerador procedural).
 **Uso**
 
 ```text
-pbrgen generate [-h] [-p PRESET] [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] [input]
+pbrokkr-cli generate [-h] [-p PRESET] [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] [input]
 ```
 
 **Opções**
@@ -38,7 +38,7 @@ Gera os mapas de todas as imagens de uma pasta ou padrão.
 **Uso**
 
 ```text
-pbrgen batch [-h] -p PRESET [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] inputs
+pbrokkr-cli batch [-h] -p PRESET [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] inputs
 ```
 
 **Opções**
@@ -63,7 +63,7 @@ Lista todos os parâmetros com padrão, opções e ajuda.
 **Uso**
 
 ```text
-pbrgen params [-h] [--json] [--lang {en,pt}]
+pbrokkr-cli params [-h] [--json] [--lang {en,pt}]
 ```
 
 **Opções**
@@ -80,7 +80,7 @@ Lista os macros do modo simples (--macro NOME=VALOR).
 **Uso**
 
 ```text
-pbrgen macros [-h]
+pbrokkr-cli macros [-h]
 ```
 
 ## pbrgen preset new
@@ -90,7 +90,7 @@ Grava presets/NOME.json.
 **Uso**
 
 ```text
-pbrgen preset new [-h] [--from FROM_PRESET] [--set KEY=VALUE] [--macro NAME=VALUE] [--force] name
+pbrokkr-cli preset new [-h] [--from FROM_PRESET] [--set KEY=VALUE] [--macro NAME=VALUE] [--force] name
 ```
 
 **Opções**
@@ -110,7 +110,7 @@ Abre o app web local (http://127.0.0.1:PORTA).
 **Uso**
 
 ```text
-pbrgen serve [-h] [--port PORT] [--open] [--app] [--library DIR]
+pbrokkr-cli serve [-h] [--port PORT] [--open] [--app] [--exit-when-closed] [--library DIR]
 ```
 
 **Opções**
@@ -120,6 +120,7 @@ pbrgen serve [-h] [--port PORT] [--open] [--app] [--library DIR]
 | `--port` | porta do servidor (padrão 8765) |
 | `--open` | abre o navegador |
 | `--app` | abre em janela própria (modo app do Edge ou do Chrome; o navegador padrão se nenhum for achado) |
+| `--exit-when-closed` | stop the server when its window or tab is closed (what the pbrokkr program does) |
 | `--library` | pasta dos materiais salvos, exportações e layouts (padrão: a preferência salva, senão &lt;Documentos&gt;/PBrokkR) |
 
 ## pbrgen mcp
@@ -129,7 +130,7 @@ Roda o servidor MCP em stdin / stdout (ferramentas para agentes de IA).
 **Uso**
 
 ```text
-pbrgen mcp [-h] [--library DIR]
+pbrokkr-cli mcp [-h] [--library DIR]
 ```
 
 **Opções**

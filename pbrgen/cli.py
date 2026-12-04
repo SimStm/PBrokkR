@@ -1,21 +1,21 @@
 """Command line interface.
 
-    pbrgen generate [INPUT] [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
+    pbrokkr-cli generate [INPUT] [-p PRESET] [-o OUT_DIR] [--set KEY=VALUE ...] [--macro NAME=VALUE ...]
                     [--kind height|photo|normal|procedural] [--size N] [--profile PROFILE] [--pack [KIND]]
                     [--sheet]
-    pbrgen batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
-    pbrgen params [--json] [--lang en|pt]
-    pbrgen macros
-    pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
-    pbrgen serve [--port 8765] [--open | --app] [--library DIR]
-    pbrgen mcp [--library DIR]
+    pbrokkr-cli batch GLOB_OR_DIR -p PRESET -o OUT_DIR [--set ...] [--macro ...] [--kind ...] [--size N] [--sheet]
+    pbrokkr-cli params [--json] [--lang en|pt]
+    pbrokkr-cli macros
+    pbrokkr-cli preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
+    pbrokkr-cli serve [--port 8765] [--open | --app] [--exit-when-closed] [--library DIR]
+    pbrokkr-cli mcp [--library DIR]
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
-INPUT may be left out for a procedural run: `pbrgen generate --kind procedural -p proc_bubbles --size 1024`.
---macro applies a simple-mode macro (see pbrgen/macros.py and `pbrgen macros`), the same as the web UI's simple
+INPUT may be left out for a procedural run: `pbrokkr-cli generate --kind procedural -p proc_bubbles --size 1024`.
+--macro applies a simple-mode macro (see pbrgen/macros.py and `pbrokkr-cli macros`), the same as the web UI's simple
 mode: preset, then --set, then the macros, then --set again, so an explicit --set wins over a macro.
 Every run writes <prefix>_params.json next to its outputs: the exact parameters used, itself a preset, so
-`pbrgen generate INPUT -p <prefix>_params.json` reproduces the run.
+`pbrokkr-cli generate INPUT -p <prefix>_params.json` reproduces the run.
 
 Exit codes: 0 success, 1 the run failed, 2 bad usage (unknown key, bad value, missing input).
 """
@@ -56,7 +56,7 @@ def _type_of(key):
 def parse_value(key, text):
     """Parses a --set value into the type of parameter `key`."""
     if key not in _FIELD_TYPES:
-        raise UsageError(f"unknown parameter '{key}' (see `pbrgen params`)")
+        raise UsageError(f"unknown parameter '{key}' (see `pbrokkr-cli params`)")
     kind = _type_of(key)
     text = text.strip()
     try:
@@ -300,7 +300,7 @@ def cmd_preset_new(args):
 def cmd_serve(args):
     from . import server  # imported here: the other commands do not need http.server
     try:
-        return server.serve(args.port, args.open, args.app, args.library)
+        return server.serve(args.port, args.open, args.app, args.library, args.exit_when_closed)
     except OSError as exc:
         raise UsageError(f"cannot listen on 127.0.0.1:{args.port}: {exc}") from None
 
@@ -317,7 +317,7 @@ def _add_run_options(parser):
     parser.add_argument("--set", action="append", metavar="KEY=VALUE",
                         help="override a parameter; repeatable; lists as comma-separated numbers")
     parser.add_argument("--macro", action="append", metavar="NAME=VALUE",
-                        help="apply a simple-mode macro (see `pbrgen macros`); repeatable")
+                        help="apply a simple-mode macro (see `pbrokkr-cli macros`); repeatable")
     parser.add_argument("--kind", choices=("height", "photo", "normal", "procedural"),
                         help="shortcut for --set input_kind=...")
     parser.add_argument("--size", type=int, help="shortcut for --set resize=N")
@@ -329,9 +329,13 @@ def _add_run_options(parser):
     parser.add_argument("--sheet", action="store_true", help="also write a labelled contact sheet")
 
 
-def build_parser():
-    parser = argparse.ArgumentParser(prog="pbrgen", description="Tileable PBR maps from a height, photo or normal map.")
-    parser.add_argument("--version", action="version", version=f"pbrgen {__version__}")
+PROG = "pbrokkr-cli"  # the program's name; `python -m pbrgen` and the pbrgen launchers run the same parser
+
+
+def build_parser(prog=PROG):
+    parser = argparse.ArgumentParser(prog=prog, description="PBrokkR: tileable PBR maps from a height, photo or "
+                                                            "normal map, or from a procedural generator.")
+    parser.add_argument("--version", action="version", version=f"PBrokkR {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
 
     generate = commands.add_parser("generate", help="derive the maps of one image")
@@ -369,6 +373,8 @@ def build_parser():
     serve.add_argument("--open", action="store_true", help="open the browser")
     serve.add_argument("--app", action="store_true",
                        help="open in its own window (Edge or Chrome app mode; the default browser if neither is found)")
+    serve.add_argument("--exit-when-closed", action="store_true",
+                       help="stop the server when its window or tab is closed (what the pbrokkr program does)")
     serve.add_argument("--library", metavar="DIR",
                        help="folder for saved materials, exports and layouts (default: the saved setting, else "
                             "<Documents>/PBrokkR)")
@@ -382,8 +388,8 @@ def build_parser():
     return parser
 
 
-def main(argv=None):
-    parser = build_parser()
+def main(argv=None, prog=PROG):
+    parser = build_parser(prog)
     args = parser.parse_args(argv)
     if args.command == "batch" and not args.out:
         parser.error("batch needs -o OUT_DIR")

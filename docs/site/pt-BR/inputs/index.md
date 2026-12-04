@@ -15,7 +15,7 @@ obtém essa altura.
 O app adivinha o tipo quando você abre uma imagem. Na linha de comando, diga o tipo com `--kind`:
 
 ```powershell
-.\pbrgen.cmd generate wall.jpg --kind photo -p photo_rock -o out\wall
+pbrokkr-cli generate wall.jpg --kind photo -p photo_rock -o out\wall
 ```
 
 ## Mapa de altura

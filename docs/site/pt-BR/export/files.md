@@ -24,7 +24,7 @@ Todos os parâmetros usados nesta execução, em um único objeto JSON plano. El
 `-p` e você obtém os mesmos arquivos de novo.
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
+pbrokkr-cli generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
 ```
 
 Guarde-o junto das texturas. Ele responde à pergunta "como isto foi feito?" seis meses depois.

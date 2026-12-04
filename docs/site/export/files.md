@@ -24,7 +24,7 @@ Every parameter used for this run, in one flat JSON object. It is itself a prese
 the same files again.
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
+pbrokkr-cli generate rock.jpg -p out\rock\rock_params.json -o out\rock_again
 ```
 
 Keep it next to the textures. It is the answer to "how was this made?" six months later.

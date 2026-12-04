@@ -67,8 +67,8 @@ On or off. Swaps high and low, for images where dark is high.
 ## On the command line
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --macro relief_depth=1.6 --macro seamless=on
+pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.6 --macro seamless=on
 ```
 
-`pbrgen macros` lists them with their ranges. The app and the command line compute macros with the same arithmetic,
+`pbrokkr-cli macros` lists them with their ranges. The app and the command line compute macros with the same arithmetic,
 so the same values give the same files.

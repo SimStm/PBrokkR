@@ -15,7 +15,7 @@ height.
 The app guesses the kind when you open an image. On the command line, say it with `--kind`:
 
 ```powershell
-.\pbrgen.cmd generate wall.jpg --kind photo -p photo_rock -o out\wall
+pbrokkr-cli generate wall.jpg --kind photo -p photo_rock -o out\wall
 ```
 
 ## Height map

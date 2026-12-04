@@ -8,7 +8,7 @@ Toda ferramenta que roda o pipeline resolve os parâmetros como o `pbrgen genera
 
 ## generate
 
-Generate the tileable PBR maps of ONE image (or of a procedural generator) and write them to a folder. From a height map, a photo / albedo or a normal map it makes the final height and derives normal, ambient occlusion, curvature, cavity, roughness and a packed mask map (plus smoothness, threshold mask, tone and slope maps when enabled, and the seamless albedo of a photo). Every map comes from the same final height with wrap-around filters, so the set tiles without seams. Also written: &lt;prefix&gt;_manifest.json (files, sizes, colour spaces), &lt;prefix&gt;_params.json (the exact parameters, itself a preset that reproduces the run) and, for an engine profile, &lt;prefix&gt;_IMPORT_NOTES.md. Same result as the CLI `pbrgen generate` and the web app's Export. The parameters are resolved exactly like `pbrgen generate`: defaults, then the preset (or material), then params, then macros, then params again. Returns the output folder, the written files by role, the pixel size and any input warnings. Use `preview` first when you want to look at the result before writing full-size files.
+Generate the tileable PBR maps of ONE image (or of a procedural generator) and write them to a folder. From a height map, a photo / albedo or a normal map it makes the final height and derives normal, ambient occlusion, curvature, cavity, roughness and a packed mask map (plus smoothness, threshold mask, tone and slope maps when enabled, and the seamless albedo of a photo). Every map comes from the same final height with wrap-around filters, so the set tiles without seams. Also written: &lt;prefix&gt;_manifest.json (files, sizes, colour spaces), &lt;prefix&gt;_params.json (the exact parameters, itself a preset that reproduces the run) and, for an engine profile, &lt;prefix&gt;_IMPORT_NOTES.md. Same result as the CLI `pbrokkr-cli generate` and the web app's Export. The parameters are resolved exactly like `pbrokkr-cli generate`: defaults, then the preset (or material), then params, then macros, then params again. Returns the output folder, the written files by role, the pixel size and any input warnings. Use `preview` first when you want to look at the result before writing full-size files.
 
 | Argumento | Tipo | Descrição |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Generate the tileable PBR maps of ONE image (or of a procedural generator) and w
 
 ## batch
 
-Generate the maps of EVERY image in a folder or matching a glob, with one preset and the same overrides for all of them (the CLI `pbrgen batch`). Each image keeps its own file name as prefix, so the outputs never collide in the shared output folder. One bad image does not stop the others. Returns, per input, the written files or the error.
+Generate the maps of EVERY image in a folder or matching a glob, with one preset and the same overrides for all of them (the CLI `pbrokkr-cli batch`). Each image keeps its own file name as prefix, so the outputs never collide in the shared output folder. One bad image does not stop the others. Returns, per input, the written files or the error.
 
 | Argumento | Tipo | Descrição |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ Generate the maps of EVERY image in a folder or matching a glob, with one preset
 
 ## preview
 
-Run the pipeline at a small size and RETURN AN IMAGE to look at, without writing anything to the output folders (the web app's live preview). Use it to judge parameters before `generate`: pixel sizes scale with the image, so a 256 or 512 px preview shows the same proportions as the full-size result. view = lit (default) is the surface lit from the upper left, with the albedo of a photo, tiled 2x2 so seams would show; view = sheet is a labelled contact sheet of height, normal, AO, curvature, cavity and roughness; any map name returns that single map. The text part of the result gives the size, the input warnings and min / max / mean of the height. The parameters are resolved exactly like `pbrgen generate`: defaults, then the preset (or material), then params, then macros, then params again.
+Run the pipeline at a small size and RETURN AN IMAGE to look at, without writing anything to the output folders (the web app's live preview). Use it to judge parameters before `generate`: pixel sizes scale with the image, so a 256 or 512 px preview shows the same proportions as the full-size result. view = lit (default) is the surface lit from the upper left, with the albedo of a photo, tiled 2x2 so seams would show; view = sheet is a labelled contact sheet of height, normal, AO, curvature, cavity and roughness; any map name returns that single map. The text part of the result gives the size, the input warnings and min / max / mean of the height. The parameters are resolved exactly like `pbrokkr-cli generate`: defaults, then the preset (or material), then params, then macros, then params again.
 
 | Argumento | Tipo | Descrição |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Run the pipeline at a small size and RETURN AN IMAGE to look at, without writing
 
 ## list_params
 
-List the parameters of the pipeline (about 150), each with its type, default, typical range or choices and a one-line description: the CLI `pbrgen params`. They are grouped (General, Input, Seam, Photo, Height, Normal, AO, Curvature, Cavity, Roughness, Mask, Pack, Export, Physical, Tone, Slope, Procedural, Texture pack). Filter with `group` and / or `search` to keep the answer short, then call describe_param for the full help of the ones you will change. Radii, blurs and the normal strength are defined at reference_size (1024) pixels and scale with the image.
+List the parameters of the pipeline (about 150), each with its type, default, typical range or choices and a one-line description: the CLI `pbrokkr-cli params`. They are grouped (General, Input, Seam, Photo, Height, Normal, AO, Curvature, Cavity, Roughness, Mask, Pack, Export, Physical, Tone, Slope, Procedural, Texture pack). Filter with `group` and / or `search` to keep the answer short, then call describe_param for the full help of the ones you will change. Radii, blurs and the normal strength are defined at reference_size (1024) pixels and scale with the image.
 
 | Argumento | Tipo | Descrição |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ The parameters a preset (bundled name or full path of a JSON file, including a &
 
 ## list_macros
 
-List the simple-mode macros (the CLI `pbrgen macros`): the eight sliders / switches of the web app's simple mode, each with its type, range and neutral value. A macro moves several parameters together (for example relief_depth scales the normal, AO, cavity and curvature strengths), which is the quickest way to steer a result. Pass them as `macros` to generate / preview / batch.
+List the simple-mode macros (the CLI `pbrokkr-cli macros`): the eight sliders / switches of the web app's simple mode, each with its type, range and neutral value. A macro moves several parameters together (for example relief_depth scales the normal, AO, cavity and curvature strengths), which is the quickest way to steer a result. Pass them as `macros` to generate / preview / batch.
 
 Sem argumentos.
 
@@ -116,7 +116,7 @@ Sem argumentos.
 
 ## save_material
 
-Save a set of parameters as a material in the library: &lt;library&gt;/materials/&lt;category&gt;/&lt;name&gt;.json, with a copy of the source image beside it and a 256 px thumbnail, exactly what the web app's 'Save material' writes. The material then shows in the web app's Library panel and can be re-opened with `material`. Nothing is exported: call generate for the maps. The parameters are resolved exactly like `pbrgen generate`: defaults, then the preset (or material), then params, then macros, then params again.
+Save a set of parameters as a material in the library: &lt;library&gt;/materials/&lt;category&gt;/&lt;name&gt;.json, with a copy of the source image beside it and a 256 px thumbnail, exactly what the web app's 'Save material' writes. The material then shows in the web app's Library panel and can be re-opened with `material`. Nothing is exported: call generate for the maps. The parameters are resolved exactly like `pbrokkr-cli generate`: defaults, then the preset (or material), then params, then macros, then params again.
 
 | Argumento | Tipo | Descrição |
 | --- | --- | --- |

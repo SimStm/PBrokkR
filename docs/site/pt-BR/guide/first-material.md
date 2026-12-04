@@ -63,5 +63,5 @@ novo para gravar.
 **Copiar CLI** (canto superior direito) coloca na área de transferência o comando equivalente. Um exemplo típico:
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock
+pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock
 ```

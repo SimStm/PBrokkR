@@ -4,7 +4,7 @@
 
 Standard library only: JSON-RPC 2.0, one JSON message per line on stdin / stdout (the MCP stdio transport). stdout
 carries the protocol and nothing else; logs go to stderr. Every tool ends in the same functions as the CLI
-(`cli.build_params`, `cli.generate_one`, `pipeline.run` / `pipeline.export`), so a tool call, `pbrgen generate` and
+(`cli.build_params`, `cli.generate_one`, `pipeline.run` / `pipeline.export`), so a tool call, `pbrokkr-cli generate` and
 the web app's export write the same bytes for the same parameters (tests/test_mcp.py).
 
 Tools (see TOOLS for the full descriptions an agent reads):
@@ -75,7 +75,7 @@ _RUN_PROPERTIES = {
                 "engine's set plus IMPORT_NOTES.md. See list_profiles."},
 }
 
-_RUN_NOTE = ("The parameters are resolved exactly like `pbrgen generate`: defaults, then the preset (or material), then "
+_RUN_NOTE = ("The parameters are resolved exactly like `pbrokkr-cli generate`: defaults, then the preset (or material), then "
              "params, then macros, then params again.")
 
 TOOLS = [
@@ -89,7 +89,7 @@ TOOLS = [
             "final height with wrap-around filters, so the set tiles without seams. Also written: "
             "<prefix>_manifest.json (files, sizes, colour spaces), <prefix>_params.json (the exact parameters, "
             "itself a preset that reproduces the run) and, for an engine profile, <prefix>_IMPORT_NOTES.md. "
-            "Same result as the CLI `pbrgen generate` and the web app's Export. " + _RUN_NOTE +
+            "Same result as the CLI `pbrokkr-cli generate` and the web app's Export. " + _RUN_NOTE +
             " Returns the output folder, the written files by role, the pixel size and any input warnings. "
             "Use `preview` first when you want to look at the result before writing full-size files.",
         "inputSchema": {"type": "object", "additionalProperties": False, "properties": dict(_RUN_PROPERTIES, **{
@@ -111,7 +111,7 @@ TOOLS = [
         "name": "batch",
         "description":
             "Generate the maps of EVERY image in a folder or matching a glob, with one preset and the same overrides "
-            "for all of them (the CLI `pbrgen batch`). Each image keeps its own file name as prefix, so the outputs "
+            "for all of them (the CLI `pbrokkr-cli batch`). Each image keeps its own file name as prefix, so the outputs "
             "never collide in the shared output folder. One bad image does not stop the others. Returns, per input, "
             "the written files or the error.",
         "inputSchema": {"type": "object", "additionalProperties": False, "required": ["inputs", "out_dir"],
@@ -152,7 +152,7 @@ TOOLS = [
         "name": "list_params",
         "description":
             "List the parameters of the pipeline (about 150), each with its type, default, typical range or choices "
-            "and a one-line description: the CLI `pbrgen params`. They are grouped (General, Input, Seam, Photo, "
+            "and a one-line description: the CLI `pbrokkr-cli params`. They are grouped (General, Input, Seam, Photo, "
             "Height, Normal, AO, Curvature, Cavity, Roughness, Mask, Pack, Export, Physical, Tone, Slope, Procedural, "
             "Texture pack). Filter with `group` and / or `search` to keep the answer short, then call describe_param "
             "for the full help of the ones you will change. Radii, blurs and the normal strength are defined at "
@@ -198,7 +198,7 @@ TOOLS = [
     {
         "name": "list_macros",
         "description":
-            "List the simple-mode macros (the CLI `pbrgen macros`): the eight sliders / switches of the web app's "
+            "List the simple-mode macros (the CLI `pbrokkr-cli macros`): the eight sliders / switches of the web app's "
             "simple mode, each with its type, range and neutral value. A macro moves several parameters together "
             "(for example relief_depth scales the normal, AO, cavity and curvature strengths), which is the quickest "
             "way to steer a result. Pass them as `macros` to generate / preview / batch.",
@@ -582,7 +582,7 @@ def serve(library_dir=None, stdin=None, stdout=None):
     stdin = stdin or sys.stdin.buffer
     stdout = stdout or sys.stdout.buffer
     library = Library(os.path.abspath(library_dir) if library_dir else None)
-    print(f"pbrgen mcp {__version__}: library {library.root}", file=sys.stderr)
+    print(f"PBrokkR MCP {__version__}: library {library.root}", file=sys.stderr)
     real_stdout, sys.stdout = sys.stdout, sys.stderr  # a stray print() can never corrupt the protocol stream
     try:
         for raw in iter(stdin.readline, b""):

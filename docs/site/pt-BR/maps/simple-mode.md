@@ -68,8 +68,8 @@ Ligado ou desligado. Troca o alto pelo baixo, para imagens em que o escuro é al
 ## Na linha de comando
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --macro relief_depth=1.6 --macro seamless=on
+pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.6 --macro seamless=on
 ```
 
-`pbrgen macros` lista todas com as suas faixas. O app e a linha de comando calculam as macros com a mesma aritmética,
+`pbrokkr-cli macros` lista todas com as suas faixas. O app e a linha de comando calculam as macros com a mesma aritmética,
 então os mesmos valores dão os mesmos arquivos.

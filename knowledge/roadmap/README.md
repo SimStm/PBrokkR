@@ -21,7 +21,6 @@ Rule: [`../rules/roadmap.md`](../rules/roadmap.md). The folder an item sits in i
 | 6 | [`ao-roughness-accuracy`](./pending/ao-roughness-accuracy/README.md) | More faithful AO and roughness | proposed |
 | 7 | [`ui-smoke-coverage`](./pending/ui-smoke-coverage/README.md) | UI smoke test covers every control | proposed |
 | 8 | [`procedural-layer-params`](./pending/procedural-layer-params/README.md) | Per-layer parameters for procedural mixes | proposed |
-| 9 | [`desktop-app`](./pending/desktop-app/README.md) | One double-click program (PyInstaller), no Python or terminal | proposed |
 | 10 | [`web-publication`](./pending/web-publication/README.md) | Design notes: PBrokkR on a public web page | proposed |
 | 11 | [`cli-progress-and-cancel`](./pending/cli-progress-and-cancel/README.md) | Progress lines and a clean cancel for programs that run the CLI | proposed |
 
@@ -43,6 +42,7 @@ None.
 | [`texture-pack-export`](./recheck-in-future/texture-pack-export/README.md) | `.pbrpack` that AskrGarden imports | import one in AskrGarden's editor and look at it; a real leaf atlas |
 | [`desktop-shell-and-library`](./recheck-in-future/desktop-shell-and-library/README.md) | Menu bar, palette, dock layouts, user library | preferences and layout dialogs and card drag not seen in a browser; three owner decisions |
 | [`mcp-server`](./recheck-in-future/mcp-server/README.md) | `pbrgen mcp` tools for AI agents | try it inside each real agent |
+| [`desktop-app`](./recheck-in-future/desktop-app/README.md) | `pbrokkr` / `pbrokkr-cli` programs and the manual release | double-click on a PC without Python; Linux / macOS on a desktop; signing |
 | [`docs-site`](./recheck-in-future/docs-site/README.md) | VitePress user docs, en + pt-BR | publish; owner proof-reads the Portuguese; logo |
 
 ## Done

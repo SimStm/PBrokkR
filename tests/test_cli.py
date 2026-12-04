@@ -146,7 +146,7 @@ def test_params_listing():
 def test_module_entry_point():
     result = subprocess.run([sys.executable, "-m", "pbrgen", "--version"], cwd=ROOT, capture_output=True,
                             text=True, timeout=60)
-    assert result.returncode == 0 and result.stdout.startswith("pbrgen ")
+    assert result.returncode == 0 and result.stdout.startswith("PBrokkR ")
 
 
 if __name__ == "__main__":

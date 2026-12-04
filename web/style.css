@@ -408,6 +408,19 @@ table.shortcuts td:last-child { text-align: right; }
 .about-name { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 700; }
 .logo-mark.big { width: 22px; height: 22px; border-radius: 5px; }
 .about-tagline { color: var(--accent); margin: 2px 0 10px; }
+.feedback { width: min(520px, 80vw); }
+.feedback p { margin: 0; }
+.feedback textarea { width: 100%; resize: vertical; font: inherit; box-sizing: border-box; }
+.feedback .counter { align-self: flex-end; }
+.feedback .req { color: var(--accent); }
+.fb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stars-row { display: flex; align-items: center; gap: 10px; }
+.stars { display: flex; gap: 2px; }
+.star { border: 0; background: transparent; padding: 0 2px; font-size: 24px; line-height: 1; color: #4a4f57; cursor: pointer; }
+.star.on { color: #f2b632; }
+.star:focus-visible { outline: 1px solid var(--accent); border-radius: 3px; }
+.check-line { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.check-line input { accent-color: var(--accent); width: 15px; height: 15px; }
 
 @media (max-width: 1240px) { .file-info { display: none; } }
 @media (max-width: 1020px) { #lang-switch, .palette-open span { display: none; } }

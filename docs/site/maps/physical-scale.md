@@ -16,7 +16,7 @@ With both set, the normal map shows the real steepness of that surface, and the 
 an engine or a shader can use the same numbers for displacement.
 
 ```powershell
-.\pbrgen.cmd generate foam.png -p foam_mat --set tile_size_m=4 --set height_range_m=0.12 -o out\foam
+pbrokkr-cli generate foam.png -p foam_mat --set tile_size_m=4 --set height_range_m=0.12 -o out\foam
 ```
 
 ## Tone map

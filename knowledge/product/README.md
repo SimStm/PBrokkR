@@ -20,3 +20,5 @@ tags: [product, index]
 | [`texture-pack.md`](./texture-pack.md) | the `.pbrpack` file for AskrGarden |
 | [`mcp-server.md`](./mcp-server.md) | `pbrgen mcp`: the tools an AI agent gets |
 | [`docs-site.md`](./docs-site.md) | the VitePress user documentation and its generated pages |
+| [`desktop-release.md`](./desktop-release.md) | `pbrokkr` / `pbrokkr-cli` programs, window presence, PyInstaller, the release workflow |
+| [`feedback.md`](./feedback.md) | Help > Leave your feedback: dialog, relay to the feedback API, errors, privacy |

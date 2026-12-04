@@ -15,7 +15,7 @@ e o agente chama `preview` e depois `generate`, com os parâmetros certos.
 
 | Ferramenta | O que faz |
 | --- | --- |
-| `generate` | Grava os mapas de uma imagem, ou de uma altura procedural, como o `pbrgen generate` |
+| `generate` | Grava os mapas de uma imagem, ou de uma altura procedural, como o `pbrokkr-cli generate` |
 | `batch` | O mesmo para todas as imagens de uma pasta |
 | `preview` | Devolve uma imagem pequena (iluminada, uma folha de contato ou um mapa) sem gravar arquivos |
 | `list_params`, `describe_param` | Os parâmetros e a ajuda deles, em inglês ou português |
@@ -34,7 +34,26 @@ com os mesmos parâmetros.
 O servidor conversa por **stdio**: o programa do agente o inicia e troca mensagens pela entrada e pela saída dele. Você
 não o executa à mão. Você o adiciona à configuração do agente.
 
-Todo agente precisa das mesmas três coisas. Troque `C:\Tools\PBRGenerator` pela pasta onde está o PBrokkR.
+Com o programa baixado ([Instalar](/pt-BR/guide/install)), o agente inicia o `pbrokkr-cli` com o argumento `mcp`, e
+nada mais é preciso. Troque `C:\Tools\PBrokkR` pela pasta que você descompactou:
+
+::: code-group
+
+```text [Windows]
+command   C:\Tools\PBrokkR\pbrokkr-cli.exe
+args      mcp
+```
+
+```text [macOS / Linux]
+command   /opt/pbrokkr/pbrokkr-cli
+args      mcp
+```
+
+:::
+
+A partir do código-fonte, o agente inicia o Python do ambiente virtual do projeto, com três coisas. Troque
+`C:\Tools\PBRGenerator` pela pasta do checkout. As páginas de cada agente abaixo mostram esta forma; para o programa
+baixado, use o comando acima e deixe de fora o `PYTHONPATH`.
 
 ::: code-group
 
@@ -76,8 +95,8 @@ pasta de biblioteca diferente da definida nas Preferências do app.
 
 ## Se não conectar
 
-1. Execute o comando você mesmo em um terminal: ele deve imprimir uma linha que começa com `pbrgen mcp` e depois
+1. Execute o comando você mesmo em um terminal: ele deve imprimir uma linha que começa com `PBrokkR MCP` e depois
    esperar. Pressione `Ctrl+C` para parar.
-2. `No module named pbrgen`: o `PYTHONPATH` está faltando ou aponta para a pasta errada.
+2. `No module named pbrgen` (só na forma a partir do código): o `PYTHONPATH` está faltando ou aponta para a pasta errada.
 3. O caminho tem espaços: mantenha-o como uma única string na configuração, sem aspas extras dentro.
 4. Confira com o teste em [Qualquer cliente stdio](/pt-BR/mcp/generic#test-by-hand).

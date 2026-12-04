@@ -1,7 +1,7 @@
 // PBrokkR web UI (package and CLI: pbrgen). The desktop shell (dock, menus, dialogs, library) is web/workspace.js.
 // State: a base (defaults + the loaded preset), explicit overrides (advanced controls, export step,
 // input kind) and simple-mode macros. The parameters sent to /api/run are effectiveParams(base, overrides, macros),
-// the same order as `pbrgen generate -p PRESET --set ... --macro ...`.
+// the same order as `pbrokkr-cli generate -p PRESET --set ... --macro ...`.
 import { Viewer } from "./viewer.js";
 import { AdvancedPanel } from "./advanced.js";
 import { MACROS, applyMacros, effectiveParams } from "./macros.js";
@@ -680,7 +680,7 @@ function cliQuote(text) { return /[\s"]/.test(text) ? `"${text.replaceAll('"', '
 
 // -p PRESET, then --set for every override that matters, then --macro: rebuilds state.params exactly.
 function cliCommand() {
-  const parts = ["pbrgen", "generate"];
+  const parts = ["pbrokkr-cli", "generate"];
   if (!procedural()) parts.push(cliQuote(state.upload ? state.upload.path : "INPUT"));
   if (state.presetName && state.presetName !== "default") parts.push("-p", state.presetName);
   for (const [key, value] of Object.entries(state.overrides)) {

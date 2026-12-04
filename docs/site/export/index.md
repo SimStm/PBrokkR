@@ -31,7 +31,7 @@ preview, with more detail.
 ## From the command line
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --profile unity_hdrp --size 2048 -o out\rock
+pbrokkr-cli generate rock.jpg -p photo_rock --profile unity_hdrp --size 2048 -o out\rock
 ```
 
 An export from the app and this command with the same parameters write the same bytes.

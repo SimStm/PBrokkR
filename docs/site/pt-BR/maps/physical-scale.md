@@ -16,7 +16,7 @@ Com os dois definidos, o mapa de normal mostra a inclinação real daquela super
 manifest para que uma engine ou um shader use os mesmos números no displacement.
 
 ```powershell
-.\pbrgen.cmd generate foam.png -p foam_mat --set tile_size_m=4 --set height_range_m=0.12 -o out\foam
+pbrokkr-cli generate foam.png -p foam_mat --set tile_size_m=4 --set height_range_m=0.12 -o out\foam
 ```
 
 ## Mapa de tone

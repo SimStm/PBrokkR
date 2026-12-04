@@ -4,8 +4,10 @@ Agent-facing guide for this repository. Read it whole before changing anything. 
 (`@AGENTS.md`), so edits go here.
 
 The product is named **PBrokkR** (capital P, B, R; Brokkr forged Mjölnir). The repository, the Python package, the
-CLI (`pbrgen`), the launchers and the file names keep `PBRGenerator` / `pbrgen`: use "PBrokkR" in user-facing text
-and `pbrgen` for anything typed or imported.
+module (`python -m pbrgen`) and the file names keep `PBRGenerator` / `pbrgen`: use "PBrokkR" in user-facing text
+and `pbrgen` for anything imported. The released programs are `pbrokkr` (the app window) and `pbrokkr-cli` (the
+command line); user-facing docs and "Copy CLI" write commands as `pbrokkr-cli ...`. `pbrgen.cmd` / `pbrgen.sh` remain
+as aliases (AskrGarden calls them).
 
 **A height-first generator of tileable PBR maps.** From one image (a height map, a photo or albedo, or a tangent-space
 normal map) pbrgen makes the height and derives normal, AO, curvature, cavity, roughness, smoothness, a threshold mask
@@ -66,9 +68,13 @@ pbrgen/              core library + front ends
   thumbnail.py       material thumbnails rendered by the pipeline
   pack.py            <prefix>.pbrpack texture packs for AskrGarden (deterministic zip)
   mcp_server.py      MCP server over stdio: the CLI / app features as documented tools
-  server.py          local JSON API + static files for web/
+  server.py          local JSON API + static files for web/; window presence (heartbeat) for the desktop program
+  desktop.py         entry points of the released programs: pbrokkr (app window) and pbrokkr-cli (command line)
+  feedback.py        Help > Leave feedback: validates and relays the form to the author's feedback API
   sheet.py, synthetic.py  contact sheets and synthetic heights for validation
 presets/             JSON presets (a preset = a flat Params dict)
+packaging/           pbrokkr.spec (PyInstaller, two programs in one folder) + entry scripts
+.github/workflows/   release.yml: manual release (patch / minor / major), builds, tags, publishes the GitHub release
 web/                 index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/
                      shell.js (commands, menus, palette), dock.js + layout.js (dock panels), dialogs.js,
                      library.js, workspace.js, api.js
@@ -210,6 +216,16 @@ $env:PIP_CACHE_DIR = "$PWD\.cache\pip"
 .venv\Scripts\python scripts\docs_reference.py              # after changing a parameter, CLI option or MCP tool
 .venv\Scripts\python scripts\docs_images.py                 # comparison images of the docs site (no browser)
 .\pbrgen.cmd mcp                                            # MCP server on stdin / stdout
+.\pbrokkr.cmd                                               # the app window, as the released pbrokkr program
+.\pbrokkr-cli.cmd --version                                 # the CLI under its released name
+
+# Local build of the two programs (PyInstaller, build-time only; config and output stay in the repo)
+$env:PYINSTALLER_CONFIG_DIR = "$PWD\.cache\pyinstaller"
+.venv\Scripts\python -m pip install -r requirements-build.txt
+.venv\Scripts\python -m PyInstaller --noconfirm --clean packaging\pbrokkr.spec   # -> dist\pbrokkr\
+
+# Release (manual only, never on push): bumps, builds on 3 OSes, tags vX.Y.Z, publishes the GitHub release
+gh workflow run release.yml -f bump=patch                   # or minor / major
 ```
 
 ```sh
@@ -238,3 +254,7 @@ PIP_CACHE_DIR="$PWD/.cache/pip" .venv/bin/python -m pip install -r requirements.
   owner: Unity materials depend on them.
 - Do not edit `web/vendor/three/` except to upgrade three.js as a whole (keep its LICENSE).
 - Do not leave a feature or fix without an OKF bundle and a CHANGELOG entry.
+- Do not edit `__version__`, add a version section to the CHANGELOG or push a `v*` tag by hand: the release workflow
+  does all three. Write changes under `## [Unreleased]`.
+- Do not send anything over the network except the feedback relay (`pbrgen/feedback.py`), and never call the real
+  feedback API from a test: point `PBROKKR_FEEDBACK_URL` at a local fake.

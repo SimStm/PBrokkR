@@ -201,6 +201,30 @@ def canvas_hash(page):
     return hashlib.sha1(page.eval(CANVAS_HASH).encode()).hexdigest()[:12]
 
 
+def start_fake_feedback_api():
+    """A local stand-in for the feedback API (PBROKKR_FEEDBACK_URL): records the bodies, answers 201."""
+    import http.server
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 - http.server's name
+            seen.append(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0))))
+            body = b'{"_id": "smoke"}'
+            self.send_response(201)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    api = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=api.serve_forever, daemon=True).start()
+    os.environ["PBROKKR_FEEDBACK_URL"] = f"http://127.0.0.1:{api.server_address[1]}/feedbacks"
+    return seen, api
+
+
 def main():
     browser = next((b for b in BROWSERS if os.path.isfile(b)), None)
     if not browser:
@@ -214,6 +238,7 @@ def main():
     shutil.copytree(os.path.join(ROOT, "presets"), presets)
     httpd = server.make_server(0, out_root=os.path.join(tmp, "app"), presets_dir=presets)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    feedback_seen, fake_api = start_fake_feedback_api()  # the real feedback API is never called by the smoke test
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -516,6 +541,30 @@ def main():
               layout_file.get("format") == "pbrgen-layout" and layout_file.get("layout", {}).get("kind") == "split",
               layout_path)
 
+        # 13b. Help > Leave feedback: the form checks its fields, then posts through the local server to a fake API.
+        page.eval("window.pbrgen.workspace.shell.run('feedback')")
+        page.wait("!!document.getElementById('fb-send')", 10, "feedback dialog")
+        options = page.eval("document.querySelectorAll('#fb-type option').length")
+        page.eval("document.getElementById('fb-more').click()")
+        extra_shown = page.eval("!document.getElementById('fb-extra').hidden")
+        page.eval("document.getElementById('fb-name').value = ''; document.getElementById('fb-send').click()")
+        page.wait("!document.getElementById('fb-note').hidden", 10, "feedback refusal")
+        refused = page.eval("document.getElementById('fb-note').textContent")
+        page.eval("""(() => {
+          const set = (id, v) => { const n = document.getElementById(id); n.value = v; n.dispatchEvent(new Event('input')); };
+          set('fb-name', 'Smoke'); set('fb-email', 'smoke@example.com'); set('fb-comment', 'UI smoke test');
+          set('fb-liked', 'the stars');
+          document.getElementById('fb-type').value = 'feature';
+          document.querySelectorAll('#fb-stars .star')[4].click();
+          document.getElementById('fb-send').click();
+        })()""")
+        page.wait("!document.getElementById('feedback-dialog')", 20, "feedback sent")
+        sent = feedback_seen[0] if feedback_seen else {}
+        check("feedback: Help menu dialog validates, then sends through the local server",
+              options == 6 and extra_shown and bool(refused) and sent.get("rating") == 5
+              and sent.get("type") == "feature" and sent.get("liked") == "the stars" and sent.get("origin") == "pbrokkr",
+              f"{options} kinds, refusal '{refused}', sent {sorted(sent)}")
+
         # 14. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
         page.eval("new Promise(r => setTimeout(r, 300))")
@@ -543,6 +592,7 @@ def main():
     finally:
         stop_browser(process)
         httpd.shutdown()
+        fake_api.shutdown()
         shutil.rmtree(tmp, ignore_errors=True)
         release_lock()
     print(f"{sum(results)}/{len(results)} checks passed")

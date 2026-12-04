@@ -61,5 +61,5 @@ write.
 **Copy CLI** (top right) puts the equivalent command on the clipboard. A typical one:
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock
+pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock
 ```

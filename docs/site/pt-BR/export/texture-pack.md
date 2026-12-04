@@ -19,7 +19,7 @@ O pacote é gravado junto dos mapas como `<prefixo>.pbrpack`. Os arquivos soltos
 não está disponível com o perfil Godot nem com altura em EXR.
 
 ```powershell
-.\pbrgen.cmd generate --kind procedural -p proc_ropes --pack bark -o out\bark
+pbrokkr-cli generate --kind procedural -p proc_ropes --pack bark -o out\bark
 ```
 
 ## Opções

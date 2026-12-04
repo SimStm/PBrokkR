@@ -1,7 +1,8 @@
 # Codex
 
-Veja a [visão geral do MCP](/pt-BR/mcp/) para saber o que o servidor faz. Troque `C:\Tools\PBRGenerator` pela pasta do
-seu PBrokkR.
+Veja a [visão geral do MCP](/pt-BR/mcp/) para saber o que o servidor faz. Os exemplos rodam o PBrokkR a partir do código-fonte em `C:\Tools\PBRGenerator` (troque pela sua pasta).
+Com o programa baixado, o comando é o `pbrokkr-cli` (`pbrokkr-cli.exe` no Windows) com o argumento `mcp`, e
+sem `PYTHONPATH`: veja [o comando que o agente precisa iniciar](/pt-BR/mcp/#o-comando-que-o-agente-precisa-iniciar).
 
 ## Com o comando
 

@@ -19,7 +19,7 @@ The pack is written next to the maps as `<prefix>.pbrpack`. The loose files are 
 only, so it is not available with the Godot profile or with an EXR height.
 
 ```powershell
-.\pbrgen.cmd generate --kind procedural -p proc_ropes --pack bark -o out\bark
+pbrokkr-cli generate --kind procedural -p proc_ropes --pack bark -o out\bark
 ```
 
 ## Options

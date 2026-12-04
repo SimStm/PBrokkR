@@ -42,7 +42,7 @@ Cada camada recebe a sua própria seed (`proc_seed` + a posição dela), então 
 ## Na linha de comando
 
 ```powershell
-.\pbrgen.cmd generate --kind procedural -p proc_bubbles --size 2048 --set proc_seed=7 -o out\bubbles
+pbrokkr-cli generate --kind procedural -p proc_bubbles --size 2048 --set proc_seed=7 -o out\bubbles
 ```
 
 `--size` define a resolução, já que não há entrada de onde tirá-la.

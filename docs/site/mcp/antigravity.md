@@ -1,6 +1,8 @@
 # Antigravity
 
-See [MCP overview](/mcp/) for what the server does. Replace `C:\Tools\PBRGenerator` with your PBrokkR folder.
+See [MCP overview](/mcp/) for what the server does. The examples run PBrokkR from the source code in `C:\Tools\PBRGenerator` (replace it with your folder).
+With the downloaded program, the command is `pbrokkr-cli` (`pbrokkr-cli.exe` on Windows) with the argument
+`mcp`, and no `PYTHONPATH`: see [the command an agent must start](/mcp/#the-command-an-agent-must-start).
 
 ## From the interface
 

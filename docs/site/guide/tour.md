@@ -52,7 +52,7 @@ shortcut when there is one, so the palette is also where you learn them.
 ## Help on every parameter
 
 In Advanced mode each parameter has a `?` button. It opens a short explanation, a practical tip, the typical range and
-the maps the parameter changes. The texts are the same as in [Parameters](/reference/params) and in `pbrgen params`.
+the maps the parameter changes. The texts are the same as in [Parameters](/reference/params) and in `pbrokkr-cli params`.
 
 ![Advanced mode with the help of the normal strength open](/images/app_advanced_help.jpg)
 

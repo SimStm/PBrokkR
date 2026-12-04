@@ -27,7 +27,7 @@ packed channels included.
 ## Command line
 
 ```powershell
-.\pbrgen.cmd generate rock.jpg -p photo_rock --profile unreal -o out\rock
+pbrokkr-cli generate rock.jpg -p photo_rock --profile unreal -o out\rock
 ```
 
 ## In Unity

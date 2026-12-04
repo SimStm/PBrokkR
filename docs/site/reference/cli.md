@@ -13,7 +13,7 @@ Derive the maps of one image.
 **Usage**
 
 ```text
-pbrgen generate [-h] [-p PRESET] [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] [input]
+pbrokkr-cli generate [-h] [-p PRESET] [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] [input]
 ```
 
 **Options**
@@ -24,7 +24,7 @@ pbrgen generate [-h] [-p PRESET] [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE]
 | `-p, --preset` | preset JSON path or name in presets/ |
 | `-o, --out` | output directory (generate: default out/&lt;input name&gt;) |
 | `--set` | override a parameter; repeatable; lists as comma-separated numbers |
-| `--macro` | apply a simple-mode macro (see `pbrgen macros`); repeatable |
+| `--macro` | apply a simple-mode macro (see `pbrokkr-cli macros`); repeatable |
 | `--kind` | shortcut for --set input_kind=... (`height`, `photo`, `normal`, `procedural`) |
 | `--size` | shortcut for --set resize=N |
 | `--profile` | export profile (engine file set), shortcut for --set export_profile=... (`standalone`, `unity_urp`, `unity_hdrp`, `unreal`, `godot`) |
@@ -38,7 +38,7 @@ Derive the maps of every image in a folder or glob.
 **Usage**
 
 ```text
-pbrgen batch [-h] -p PRESET [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] inputs
+pbrokkr-cli batch [-h] -p PRESET [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--kind {height,photo,normal,procedural}] [--size SIZE] [--profile {standalone,unity_urp,unity_hdrp,unreal,godot}] [--pack [KIND]] [--sheet] inputs
 ```
 
 **Options**
@@ -49,7 +49,7 @@ pbrgen batch [-h] -p PRESET [-o OUT] [--set KEY=VALUE] [--macro NAME=VALUE] [--k
 | `-p, --preset` |  |
 | `-o, --out` | output directory (generate: default out/&lt;input name&gt;) |
 | `--set` | override a parameter; repeatable; lists as comma-separated numbers |
-| `--macro` | apply a simple-mode macro (see `pbrgen macros`); repeatable |
+| `--macro` | apply a simple-mode macro (see `pbrokkr-cli macros`); repeatable |
 | `--kind` | shortcut for --set input_kind=... (`height`, `photo`, `normal`, `procedural`) |
 | `--size` | shortcut for --set resize=N |
 | `--profile` | export profile (engine file set), shortcut for --set export_profile=... (`standalone`, `unity_urp`, `unity_hdrp`, `unreal`, `godot`) |
@@ -63,7 +63,7 @@ List every parameter with default, choices and doc.
 **Usage**
 
 ```text
-pbrgen params [-h] [--json] [--lang {en,pt}]
+pbrokkr-cli params [-h] [--json] [--lang {en,pt}]
 ```
 
 **Options**
@@ -80,7 +80,7 @@ List the simple-mode macros (--macro NAME=VALUE).
 **Usage**
 
 ```text
-pbrgen macros [-h]
+pbrokkr-cli macros [-h]
 ```
 
 ## pbrgen preset new
@@ -90,7 +90,7 @@ Write presets/NAME.json.
 **Usage**
 
 ```text
-pbrgen preset new [-h] [--from FROM_PRESET] [--set KEY=VALUE] [--macro NAME=VALUE] [--force] name
+pbrokkr-cli preset new [-h] [--from FROM_PRESET] [--set KEY=VALUE] [--macro NAME=VALUE] [--force] name
 ```
 
 **Options**
@@ -110,7 +110,7 @@ Start the local web app (http://127.0.0.1:PORT).
 **Usage**
 
 ```text
-pbrgen serve [-h] [--port PORT] [--open] [--app] [--library DIR]
+pbrokkr-cli serve [-h] [--port PORT] [--open] [--app] [--exit-when-closed] [--library DIR]
 ```
 
 **Options**
@@ -120,6 +120,7 @@ pbrgen serve [-h] [--port PORT] [--open] [--app] [--library DIR]
 | `--port` |  |
 | `--open` | open the browser |
 | `--app` | open in its own window (Edge or Chrome app mode; the default browser if neither is found) |
+| `--exit-when-closed` | stop the server when its window or tab is closed (what the pbrokkr program does) |
 | `--library` | folder for saved materials, exports and layouts (default: the saved setting, else &lt;Documents&gt;/PBrokkR) |
 
 ## pbrgen mcp
@@ -129,7 +130,7 @@ Run the MCP server on stdin / stdout (tools for AI agents).
 **Usage**
 
 ```text
-pbrgen mcp [-h] [--library DIR]
+pbrokkr-cli mcp [-h] [--library DIR]
 ```
 
 **Options**
