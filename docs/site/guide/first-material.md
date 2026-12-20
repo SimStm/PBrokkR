@@ -12,6 +12,10 @@ map** (the blue-purple kind). The guess is shown as a selected card. If it is wr
 No image at hand? Click the **Generate (procedural)** card and you get a height made from nothing. See
 [Procedural heights](/inputs/procedural).
 
+Watch the relief change on the plane and the light move across the sphere. Compare the highlights along the edges of the rocks.
+
+<video controls muted playsinline preload="metadata" width="100%" src="/pbrokkr/docs/relief.mp4"></video>
+
 ## 2. Look at it
 
 The **3D preview** shows the material on a plane, lit by a light you can move.

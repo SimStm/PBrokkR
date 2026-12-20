@@ -45,7 +45,7 @@ alguns clientes não conseguem iniciar um arquivo `.cmd` diretamente. Nesse caso
 | Capacidades | `tools` |
 | Saída | mensagens do protocolo só no stdout; a única linha de status e qualquer erro vão para o stderr |
 
-## Teste manual {#test-by-hand}
+## Teste manual
 
 Envie uma mensagem `initialize` e leia a resposta:
 

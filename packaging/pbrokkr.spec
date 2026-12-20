@@ -9,6 +9,7 @@
 # .dmg of the .app for macOS) are made from this output by the release workflow.
 # Used by .github/workflows/release.yml; see knowledge/product/desktop-release.md.
 import os
+from PyInstaller.utils.hooks import copy_metadata
 import sys
 
 ROOT = os.path.dirname(SPECPATH)  # noqa: F821 - defined by PyInstaller
@@ -17,7 +18,13 @@ ICON = {"win32": os.path.join(SPECPATH, "pbrokkr.ico"),  # noqa: F821 - from scr
         "darwin": os.path.join(SPECPATH, "pbrokkr.icns")}.get(sys.platform)  # noqa: F821
 with open(os.path.join(ROOT, "pbrgen", "__init__.py"), encoding="utf-8") as f:
     VERSION = next(line.split('"')[1] for line in f if line.startswith("__version__"))
-DATAS = [(os.path.join(ROOT, "web"), "web"), (os.path.join(ROOT, "presets"), "presets")]
+DATAS = [
+    (os.path.join(ROOT, "LICENSE"), "."),
+    (os.path.join(ROOT, "SOURCE.md"), "."),
+    (os.path.join(ROOT, "web"), "web"), (os.path.join(ROOT, "presets"), "presets")]
+DATAS += copy_metadata("numpy")
+DATAS += copy_metadata("Pillow")
+
 
 
 def analysis(script):

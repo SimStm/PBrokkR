@@ -10,7 +10,7 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "docs", "site")
-SKIP = {"node_modules", ".vitepress", "public", "scripts"}
+SKIP = {"node_modules", ".astro", "src", "dist", ".vitepress", "public", "scripts"}
 
 
 def pages():

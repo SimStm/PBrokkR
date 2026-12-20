@@ -99,4 +99,4 @@ pasta de biblioteca diferente da definida nas Preferências do app.
    esperar. Pressione `Ctrl+C` para parar.
 2. `No module named pbrgen` (só na forma a partir do código): o `PYTHONPATH` está faltando ou aponta para a pasta errada.
 3. O caminho tem espaços: mantenha-o como uma única string na configuração, sem aspas extras dentro.
-4. Confira com o teste em [Qualquer cliente stdio](/pt-BR/mcp/generic#test-by-hand).
+4. Confira com o teste em [Qualquer cliente stdio](/pt-BR/mcp/generic#teste-manual).

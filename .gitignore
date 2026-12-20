@@ -25,7 +25,7 @@ dist/
 # Logs
 *.log
 
-# Node: the tests in tests/js/ need no packages; the documentation site (docs/site) installs VitePress locally.
+# Node: the tests in tests/js/ need no packages; the documentation site (docs/site) installs Astro Starlight locally.
 node_modules/
 docs/site/.vitepress/cache/
 docs/site/.vitepress/dist/

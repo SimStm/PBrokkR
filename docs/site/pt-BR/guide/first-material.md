@@ -13,6 +13,10 @@ cartão certo.
 Sem imagem à mão? Clique no cartão **Gerar (procedural)** e você recebe uma altura feita do nada. Veja
 [Alturas procedurais](/pt-BR/inputs/procedural).
 
+Observe o relevo mudar no plano e a luz percorrer a esfera. Compare os reflexos nas bordas das pedras.
+
+<video controls muted playsinline preload="metadata" width="100%" src="/pbrokkr/docs/relief.mp4"></video>
+
 ## 2. Olhe o resultado
 
 A **Visualização 3D** mostra o material em um plano, iluminado por uma luz que você pode mover.

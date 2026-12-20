@@ -1,35 +1,16 @@
----
-layout: home
+# PBrokkR em cinco minutos
 
-hero:
-  name: PBrokkR
-  image:
-    src: /brand/pbrokkr-icon.png
-    alt: PBrokkR
-  text: Forje um material a partir de uma imagem.
-  tagline: Um gerador de mapas PBR repetíveis que começa pela altura. Uma foto, um mapa de altura ou um mapa de normal (ou nenhuma imagem) vira altura, normal, AO, curvature, cavity, roughness e uma textura empacotada, pronta para Unity, Unreal, Godot e AskrGarden.
-  actions:
-    - theme: brand
-      text: Comece aqui
-      link: /pt-BR/guide/
-    - theme: alt
-      text: Seu primeiro material
-      link: /pt-BR/guide/first-material
-    - theme: alt
-      text: Use com um agente de IA
-      link: /pt-BR/mcp/
+[GPL-3.0-only](https://github.com/SimStm/PBrokkR/blob/main/LICENSE) · [GitHub](https://github.com/SimStm/PBrokkR)
 
-features:
-  - title: A altura é o mapa mestre
-    details: Todos os outros mapas saem da altura final, com filtros que dão a volta na borda. Se a altura repete sem emenda, o conjunto inteiro repete.
-    link: /pt-BR/maps/
-  - title: Quatro jeitos de começar
-    details: Um mapa de altura, uma foto, um mapa de normal ou um gerador procedural (bolhas, cordas, ondas e misturas) quando você não tem imagem.
-    link: /pt-BR/inputs/
-  - title: Um pipeline, quatro interfaces
-    details: O app, a linha de comando, a API Python e o servidor MCP rodam o mesmo código. Os mesmos parâmetros gravam os mesmos bytes.
-    link: /pt-BR/reference/cli
-  - title: Pronto para as engines
-    details: Conjuntos de arquivos para Unity URP e HDRP, Unreal Engine 5 e Godot 4, e um pacote de textura em um único arquivo que o AskrGarden importa.
-    link: /pt-BR/export/
----
+## TL;DR
+
+1. [Baixe o aplicativo](/pt-BR/guide/install) ou [execute pelo código-fonte](/pt-BR/guide/source).
+2. Arraste uma foto de rocha para **Entrada**. Confira se a opção **Foto** está selecionada.
+3. Repita a textura três vezes na prévia. Mova a luz com Shift e arraste para localizar emendas e conferir o relevo.
+4. Selecione o perfil da engine e exporte. Abra o arquivo `*_IMPORT_NOTES.md` para configurar os mapas.
+
+![Foto de rocha no PBrokkR, prévia iluminada e mapas derivados](/images/app_simple_rock_photo.jpg)
+
+## Próximo passo
+
+[Faça seu primeiro material](/pt-BR/guide/first-material) ou [configure o MCP](/pt-BR/mcp/) e peça uma prévia antes de gravar os arquivos.

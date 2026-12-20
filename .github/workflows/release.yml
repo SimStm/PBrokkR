@@ -23,7 +23,7 @@ on:
         default: patch
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -222,6 +222,8 @@ jobs:
           retention-days: 7
 
   release:
+    permissions:
+      contents: write
     name: Tag and publish
     needs: [version, build]
     runs-on: ubuntu-latest

@@ -1,17 +1,22 @@
 {
   "name": "pbrokkr-docs",
   "private": true,
-  "description": "PBrokkR user documentation site (VitePress, en-US / pt-BR).",
+  "description": "PBrokkR documentation in English and Brazilian Portuguese",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=22.23.4"
+  },
   "scripts": {
     "check": "node scripts/check-locales.mjs",
     "predocs:build": "npm run check",
-    "docs:dev": "vitepress dev",
-    "docs:build": "vitepress build",
-    "docs:preview": "vitepress preview"
+    "docs:dev": "node scripts/content.mjs && astro dev",
+    "docs:build": "node scripts/content.mjs && astro build",
+    "docs:preview": "astro preview",
+    "build:forge": "npm run docs:build"
   },
-  "devDependencies": {
-    "vitepress": "1.6.4"
+  "dependencies": {
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
+    "sharp": "0.35.6"
   }
 }

@@ -9,7 +9,7 @@ PBrokkR comes as two programs in one folder:
 
 ## Download (no Python needed)
 
-Open the **Releases** page of the repository and download the file of your system (`SHA256SUMS.txt` holds the
+Open the [Releases](https://github.com/SimStm/PBrokkR/releases/latest) page of the repository and download the file of your system (`SHA256SUMS.txt` holds the
 checksums of all of them):
 
 | System | Installer | Or the zip (no install) |
@@ -46,32 +46,9 @@ Or call it by its full path:
 C:\Tools\PBrokkR\pbrokkr-cli.exe generate rock.jpg -p photo_rock -o out\rock
 ```
 
-## From the source code
+On Linux, extract the ZIP and open a terminal in the folder containing the executables. Run `./pbrokkr`.
 
-For development, or on a system without a download. You need **Python 3.10 or newer** (3.13 is what it is tested
-with) and two libraries, numpy and Pillow, installed inside the project folder; nothing goes into your system Python.
-
-::: code-group
-
-```powershell [Windows]
-py -3.13 -m venv .venv
-$env:PIP_CACHE_DIR = "$PWD\.cache\pip"
-.venv\Scripts\python -m pip install -r requirements.txt
-.\pbrokkr.cmd                   # the app window
-.\pbrokkr-cli.cmd --help        # the command line
-```
-
-```sh [macOS / Linux]
-python3 -m venv .venv
-PIP_CACHE_DIR="$PWD/.cache/pip" .venv/bin/python -m pip install -r requirements.txt
-./pbrokkr.sh                    # the app window
-./pbrokkr-cli.sh --help         # the command line
-```
-
-:::
-
-From source, `pbrokkr-cli` in this site means `.\pbrokkr-cli.cmd` (Windows) or `./pbrokkr-cli.sh`. The older
-launchers `pbrgen.cmd` / `pbrgen.sh` and `python -m pbrgen` still work and take the same commands.
+[Run from source](/guide/source)
 
 ## The server from the command line
 

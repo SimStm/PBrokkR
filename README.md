@@ -106,7 +106,7 @@ the window is closed; a second start opens another window on the running app), a
 
 ### Download (no Python needed)
 
-Each [GitHub release](https://github.com/SimStm/PBRGenerator/releases) has a Windows installer
+Each [GitHub release](https://github.com/SimStm/PBrokkR/releases) has a Windows installer
 (`pbrokkr-<version>-windows-x64-setup.exe`, per user, Start menu, `pbrokkr-cli` on the PATH, uninstaller), a macOS
 disk image (`pbrokkr-<version>-macos-arm64.dmg`, `PBrokkR.app` to drag to Applications) and one zip per system
 (`-windows-x64.zip`, `-linux-x64.zip`, `-macos-arm64.zip`), plus `SHA256SUMS.txt`. Unzip anywhere and run `pbrokkr`
@@ -125,8 +125,8 @@ environment in `.venv/`, the pip cache in `.cache/`. Nothing is installed global
 **Windows (PowerShell)**
 
 ```powershell
-git clone https://github.com/SimStm/PBRGenerator.git
-cd PBRGenerator
+git clone https://github.com/SimStm/PBrokkR.git
+cd PBrokkR
 py -3.13 -m venv .venv
 $env:PIP_CACHE_DIR = "$PWD\.cache\pip"
 .venv\Scripts\python -m pip install -r requirements.txt
@@ -135,8 +135,8 @@ $env:PIP_CACHE_DIR = "$PWD\.cache\pip"
 **macOS / Linux**
 
 ```sh
-git clone https://github.com/SimStm/PBRGenerator.git
-cd PBRGenerator
+git clone https://github.com/SimStm/PBrokkR.git
+cd PBrokkR
 python3 -m venv .venv
 PIP_CACHE_DIR="$PWD/.cache/pip" .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -643,7 +643,7 @@ stdio client, plus the tool reference: [`docs/site/mcp/`](docs/site/mcp/index.md
 
 ## Documentation site
 
-[`docs/site/`](docs/site/) is a VitePress site, in English and Brazilian Portuguese, that explains every feature
+[`docs/site/`](docs/site/) is an Astro Starlight site, in English and Brazilian Portuguese, that explains every feature
 with screenshots and side-by-side comparisons: guide, input kinds, maps, simple and advanced modes, export, engine
 profiles, texture pack, CLI, parameters, Python API and MCP.
 
@@ -651,8 +651,8 @@ profiles, texture pack, CLI, parameters, Python API and MCP.
 cd docs\site
 $env:npm_config_cache = "$PWD\..\..\.cache\npm"
 npm install                 # once; about 100 MB in docs/site/node_modules, nothing global
-npm run docs:dev            # live preview on http://localhost:5173
-npm run docs:build          # static site in docs/site/.vitepress/dist
+npm run docs:dev            # live preview on http://localhost:4321
+npm run docs:build          # static site in docs/site/dist
 ```
 
 The parameter, CLI and MCP tool references are generated from the code
@@ -712,7 +712,7 @@ packaging/             PyInstaller spec, entry scripts, Windows installer (pbrok
 .github/workflows/     release.yml: the manual release (version, build, tag, GitHub release)
 web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/,
                        shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, api.js (the desktop shell)
-docs/site/             VitePress user documentation (en + pt-BR)
+docs/site/             Astro Starlight user documentation (en + pt-BR)
 tests/                 pytest suites, macro fixture, Node parity check
 scripts/               UI smoke test, screenshots, validation sheets
 knowledge/             agent and product docs, change records, roadmap
@@ -803,10 +803,11 @@ the Python / JavaScript macro mirror, one source of parameter help, English code
 installed outside the repo) and the knowledge system in [`knowledge/`](knowledge/README.md). History is in
 [`CHANGELOG.md`](CHANGELOG.md).
 
+See [contribution guidelines](CONTRIBUTING.md) and [private security reporting](SECURITY.md).
+
 ## License
 
-Copyright © Lucas Sims. **All rights reserved.** No license is granted to use, copy, modify or distribute this code
-without permission.
+Copyright © Lucas Sims. Licensed under [GNU GPL version 3 only](LICENSE).
 
 Third-party code: three.js r170 and its `OrbitControls` / `RoomEnvironment` addons are vendored in
 `web/vendor/three/` under the MIT License (see [`web/vendor/three/LICENSE`](web/vendor/three/LICENSE)).
