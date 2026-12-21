@@ -701,6 +701,8 @@ def watch_presence(server, period_s=5.0, **limits):
 def serve(port=8765, open_browser=False, app=False, library=None, exit_when_closed=False):
     """Runs the web app. exit_when_closed (the desktop program): stop when the window is closed."""
     server = make_server(port, library=library)
+    from . import interop
+    interop.register_self(server.state.library.root)  # the other Forge apps find this one (pbrgen/interop.py)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     stop = "close the window to stop" if exit_when_closed else "Ctrl+C to stop"
     print(f"{APP_NAME} on {url}  ({stop}; your files are in {server.state.library.root})", flush=True)

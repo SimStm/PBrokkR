@@ -379,6 +379,8 @@ pbrgen macros
 pbrgen preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
 pbrgen serve [--port 8765] [--open] [--app] [--library DIR]
 pbrgen mcp [--library DIR]
+pbrgen manifest
+pbrgen call FEATURE [--args JSON|@FILE] [--library DIR]
 ```
 
 | Command | Does |
@@ -390,6 +392,8 @@ pbrgen mcp [--library DIR]
 | `preset new` | writes `presets/NAME.json` from defaults or `--from`, with `--set` / `--macro` applied; `--force` overwrites |
 | `serve` | starts the web app; `--app` opens it in its own window, `--library` sets the library folder for the session |
 | `mcp` | runs the MCP server on stdin / stdout for an AI agent (see [MCP server](#mcp-server-for-ai-agents)) |
+| `manifest` | the Forge app contract: name, version and every feature (the MCP tools) with its arguments, as JSON |
+| `call` | runs one feature (an MCP tool) with JSON arguments and prints its JSON result; other Forge apps use it |
 
 - `PRESET` is a path to a JSON file or the name of one in `presets/` (`photo_rock` = `presets/photo_rock.json`).
 - `--set KEY=VALUE`: any parameter; booleans as `true/false`, `on/off`, `yes/no` or `1/0`, lists as comma-separated
@@ -597,6 +601,11 @@ pbrokkr-cli generate --kind procedural -p proc_ropes --pack bark -o out\bark
 
 The writer is deterministic (same parameters, same bytes) and a pack holds PNGs only: not with the Godot profile or
 an EXR height. Format: [`knowledge/product/texture-pack.md`](knowledge/product/texture-pack.md).
+
+AskrGarden can also run PBrokkR itself (**Make with PBrokkR…**). Every PBrokkR run leaves
+`%APPDATA%/SIMSDEV Forge/apps/pbrokkr.json` saying where it is, so AskrGarden finds the installed program (or a
+checkout) without a setting; in its Preferences you may also pick either folder by hand. Details:
+[`knowledge/product/forge-apps.md`](knowledge/product/forge-apps.md).
 
 ## Using the maps in Unity
 

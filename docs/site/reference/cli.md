@@ -139,6 +139,34 @@ pbrokkr-cli mcp [-h] [--library DIR]
 | --- | --- |
 | `--library` | library folder for saved materials and default exports (default: the saved setting, else &lt;Documents&gt;/PBrokkR) |
 
+## pbrgen manifest
+
+Print this app's manifest: name, version and features (Forge app contract).
+
+**Usage**
+
+```text
+pbrokkr-cli manifest [-h]
+```
+
+## pbrgen call
+
+Run one feature (an MCP tool) with JSON arguments and print its JSON result (Forge app contract).
+
+**Usage**
+
+```text
+pbrokkr-cli call [-h] [--args JSON] [--library DIR] name
+```
+
+**Options**
+
+| Option | Meaning |
+| --- | --- |
+| `name` | feature name, as `manifest` lists them (for example list_presets) |
+| `--args` | arguments as a JSON object, or @file.json |
+| `--library` | library folder (default: the saved setting, else &lt;Documents&gt;/PBrokkR) |
+
 ## Macros (`--macro NAME=VALUE`)
 
 The sliders of the app's simple mode. Each moves several parameters at once.

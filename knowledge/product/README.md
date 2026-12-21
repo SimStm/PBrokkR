@@ -18,6 +18,7 @@ tags: [product, index]
 | [`desktop-shell.md`](./desktop-shell.md) | menu bar, command palette, dock layout, saved layouts |
 | [`library.md`](./library.md) | library folder, materials, categories, thumbnails, settings, export freshness |
 | [`texture-pack.md`](./texture-pack.md) | the `.pbrpack` file for AskrGarden |
+| [`forge-apps.md`](./forge-apps.md) | the Forge app contract (`manifest`, `call`) and the registry entry AskrGarden finds PBrokkR by |
 | [`mcp-server.md`](./mcp-server.md) | `pbrgen mcp`: the tools an AI agent gets |
 | [`docs-site.md`](./docs-site.md) | the VitePress user documentation and its generated pages |
 | [`desktop-release.md`](./desktop-release.md) | `pbrokkr` / `pbrokkr-cli` programs, window presence, PyInstaller, the release workflow |

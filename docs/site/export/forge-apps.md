@@ -1,0 +1,50 @@
+# Working with other Forge apps
+
+PBrokkR is one of the SIMSDEV Forge apps. Other Forge apps, such as **AskrGarden** (the tree generator), use PBrokkR
+to make textures. They find it by themselves, whether you **installed** PBrokkR or run it **from its source folder**.
+
+## How other apps find PBrokkR
+
+Every time PBrokkR runs (the window, `pbrokkr-cli` or the MCP server), it writes a small file that says where it is:
+
+| System | File |
+| --- | --- |
+| Windows | `%APPDATA%\SIMSDEV Forge\apps\pbrokkr.json` |
+| macOS | `~/Library/Application Support/SIMSDEV Forge/apps/pbrokkr.json` |
+| Linux | `~/.config/simsdev-forge/apps/pbrokkr.json` |
+
+So the simplest way is:
+
+1. Install PBrokkR (or set up its source folder, see [From the source code](/guide/source)).
+2. Open it once, or run `pbrokkr-cli --version`.
+3. Open the other app: it now finds PBrokkR.
+
+When that file is missing, the other apps also look for `pbrokkr-cli` on the PATH, in the usual install folders
+(`%LOCALAPPDATA%\Programs\PBrokkR`, `%ProgramFiles%\PBrokkR`, `/Applications/PBrokkR.app`) and in a `PBRGenerator`
+folder beside their own source folder.
+
+## Pointing an app at PBrokkR by hand
+
+You can always choose the folder yourself (in AskrGarden: **Preferences**, PBrokkR folder). Both folders work:
+
+| What you have | Folder to choose | What it holds |
+| --- | --- | --- |
+| The installed program | `%LOCALAPPDATA%\Programs\PBrokkR` (Windows) or `/Applications/PBrokkR.app` (macOS) | `pbrokkr.exe` and `pbrokkr-cli.exe` |
+| The source folder | the `PBRGenerator` checkout | the `pbrgen` package and its `.venv` |
+
+You may also pick `pbrokkr-cli.exe` itself. A source folder needs its `.venv` (see the README); without it the app
+says so.
+
+## The Forge app contract
+
+Other apps talk to PBrokkR only through its command line, with JSON in and out:
+
+```powershell
+pbrokkr-cli manifest                                     # name, version and every feature with its arguments
+pbrokkr-cli call list_presets                            # run one feature, print its JSON result
+pbrokkr-cli call generate --args "{\"input\": \"C:/photos/rock.jpg\", \"preset\": \"photo_rock\"}"
+pbrokkr-cli call generate --args @run.json               # the arguments from a file
+```
+
+The features are the [MCP tools](/mcp/tools): same names, same arguments. A feature that fails prints
+`{"error": "...", "status": 400}` and exits with code 1.
