@@ -17,6 +17,8 @@ Exporting writes the maps at full resolution, with the names and packing your ta
 
 **Files to be written** always shows the exact list before you export.
 
+Other Forge apps (AskrGarden) can also run PBrokkR for you: see [Working with other Forge apps](/export/forge-apps).
+
 ## The button knows when there is nothing to do
 
 After an export the button is grey: the files on disk match what is on screen. Change any parameter, the folder or

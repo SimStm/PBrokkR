@@ -9,6 +9,8 @@
     pbrokkr-cli preset new NAME [--from PRESET] [--set KEY=VALUE ...] [--macro NAME=VALUE ...] [--force]
     pbrokkr-cli serve [--port 8765] [--open | --app] [--exit-when-closed] [--library DIR]
     pbrokkr-cli mcp [--library DIR]
+    pbrokkr-cli manifest                                  the Forge app contract (pbrgen/interop.py): name, version,
+    pbrokkr-cli call FEATURE [--args JSON|@FILE]          features; and one feature (an MCP tool) with JSON in and out
 
 PRESET is a path to a JSON file or the name of one in presets/ ("photo_rock" = presets/photo_rock.json).
 INPUT may be left out for a procedural run: `pbrokkr-cli generate --kind procedural -p proc_bubbles --size 1024`.
@@ -312,6 +314,50 @@ def cmd_mcp(args):
     return mcp_server.serve(args.library)
 
 
+def _print_json(obj):
+    sys.stdout.write(json.dumps(obj, indent=2, ensure_ascii=False, default=list) + "\n")
+    sys.stdout.flush()
+
+
+def cmd_manifest(args):
+    """The Forge app manifest: name, version and every feature (the MCP tools) with its input schema."""
+    from . import interop, mcp_server
+    _print_json(interop.manifest(mcp_server.feature_manifest()))
+    return 0
+
+
+def cmd_call(args):
+    """Run one feature (an MCP tool) with JSON arguments and print its JSON result (the Forge app contract)."""
+    from . import mcp_server
+    raw = args.args
+    try:
+        if raw.startswith("@"):
+            with open(raw[1:], encoding="utf-8") as fh:
+                raw = fh.read()
+        arguments = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        _print_json({"error": f"--args: {exc}", "status": 400})
+        return 1
+    if not isinstance(arguments, dict):
+        _print_json({"error": "--args must be a JSON object", "status": 400})
+        return 1
+    code, out = mcp_server.call_feature(args.name, arguments, args.library)
+    _print_json(out)
+    if code:
+        print(f"{PROG}: {out.get('error')}", file=sys.stderr)
+    return code
+
+
+def _register():
+    """Leave this app's entry in the Forge apps registry (pbrgen/interop.py); never fails a command."""
+    try:
+        from . import interop
+        from .library import Library
+        interop.register_self(Library(None).root)
+    except Exception:  # noqa: BLE001 - the registry is a convenience for other apps
+        pass
+
+
 def _add_run_options(parser):
     parser.add_argument("-o", "--out", help="output directory (generate: default out/<input name>)")
     parser.add_argument("--set", action="append", metavar="KEY=VALUE",
@@ -385,6 +431,17 @@ def build_parser(prog=PROG):
                      help="library folder for saved materials and default exports (default: the saved setting, else "
                           "<Documents>/PBrokkR)")
     mcp.set_defaults(handler=cmd_mcp)
+
+    manifest = commands.add_parser("manifest", help="print this app's manifest: name, version and features (Forge "
+                                                    "app contract)")
+    manifest.set_defaults(handler=cmd_manifest)
+    call = commands.add_parser("call", help="run one feature (an MCP tool) with JSON arguments and print its JSON "
+                                            "result (Forge app contract)")
+    call.add_argument("name", help="feature name, as `manifest` lists them (for example list_presets)")
+    call.add_argument("--args", default="{}", metavar="JSON", help="arguments as a JSON object, or @file.json")
+    call.add_argument("--library", metavar="DIR",
+                      help="library folder (default: the saved setting, else <Documents>/PBrokkR)")
+    call.set_defaults(handler=cmd_call)
     return parser
 
 
@@ -393,6 +450,7 @@ def main(argv=None, prog=PROG):
     args = parser.parse_args(argv)
     if args.command == "batch" and not args.out:
         parser.error("batch needs -o OUT_DIR")
+    _register()
     try:
         return args.handler(args)
     except UsageError as exc:

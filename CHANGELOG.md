@@ -7,7 +7,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-Nothing yet.
+OKF: [`knowledge/changes/2026-12-20/forge-app-contract`](knowledge/changes/2026-12-20/forge-app-contract/README.md)
+
+### Added
+
+- The Forge app contract: `pbrokkr-cli manifest` (name, version and every feature with its input schema) and
+  `pbrokkr-cli call <feature> --args JSON` (one MCP tool, JSON in and out), so other Forge apps run PBrokkR the same
+  way whether it is installed or a source checkout.
+- Every run writes `%APPDATA%/SIMSDEV Forge/apps/pbrokkr.json` (macOS: `~/Library/Application Support/SIMSDEV
+  Forge/apps`), so AskrGarden finds the installed PBrokkR by itself.
+- Docs page **Working with other Forge apps** (en + pt-BR).
 
 ## [1.1.0] - 2026-12-20
 

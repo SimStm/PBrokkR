@@ -577,6 +577,43 @@ def handle(message, library):
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": f"method not found: {method}"}}
 
 
+def feature_manifest():
+    """The tools as features of the Forge app manifest (`pbrokkr-cli manifest`, pbrgen/interop.py)."""
+    return [{"name": t["name"], "command": t["name"], "group": "mcp", "title": {"en": t["name"], "pt": t["name"]},
+             "summary": {"en": t["description"], "pt": t["description"]}, "input_schema": t["inputSchema"],
+             "read_only": t["name"] not in ("generate", "batch", "save_material")} for t in TOOLS]
+
+
+def call_feature(name, arguments, library_dir=None):
+    """`pbrokkr-cli call NAME --args JSON`: one tool through the same path as `tools/call`. Answers (0, result) or
+    (1, {"error", "status"}). A tool's JSON text becomes the result; images come back in "images" (base64 PNG)."""
+    if name not in HANDLERS:
+        import difflib
+        near = difflib.get_close_matches(str(name), list(HANDLERS), n=3)
+        return 1, {"error": f"unknown feature {name!r}" + (f" (did you mean {', '.join(near)}?)" if near else ""),
+                   "status": 404}
+    library = Library(os.path.abspath(library_dir) if library_dir else None)
+    answer = handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                     "params": {"name": name, "arguments": arguments}}, library)["result"]
+    texts = [c["text"] for c in answer["content"] if c.get("type") == "text"]
+    if answer.get("isError"):
+        message = " ".join(texts)
+        message = message[len("error: "):] if message.startswith("error: ") else message
+        return 1, {"error": message, "status": 404 if "not found" in message else 400}
+    data = {}
+    for text in texts:
+        try:
+            value = json.loads(text)
+        except ValueError:
+            value = {"text": text}
+        data.update(value if isinstance(value, dict) else {"result": value})
+    images = [{"mimeType": c.get("mimeType"), "data": c.get("data")} for c in answer["content"]
+              if c.get("type") == "image"]
+    if images:
+        data["images"] = images
+    return 0, data
+
+
 def serve(library_dir=None, stdin=None, stdout=None):
     """Reads JSON-RPC messages (one per line) until stdin closes. Returns the exit code."""
     stdin = stdin or sys.stdin.buffer

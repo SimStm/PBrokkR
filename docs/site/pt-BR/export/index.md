@@ -17,6 +17,8 @@ Exportar grava os mapas em resolução final, com os nomes e o empacotamento que
 
 **Arquivos que serão gravados** sempre mostra a lista exata antes de você exportar.
 
+Outros apps do Forge (AskrGarden) também podem rodar o PBrokkR por você: veja [Trabalhando com outros apps do Forge](/pt-BR/export/forge-apps).
+
 ## O botão sabe quando não há nada a fazer
 
 Depois de uma exportação o botão fica cinza: os arquivos no disco correspondem ao que está na tela. Mude qualquer

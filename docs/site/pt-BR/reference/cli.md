@@ -139,6 +139,34 @@ pbrokkr-cli mcp [-h] [--library DIR]
 | --- | --- |
 | `--library` | pasta dos materiais salvos, exportações e layouts (padrão: a preferência salva, senão &lt;Documentos&gt;/PBrokkR) |
 
+## pbrgen manifest
+
+Print this app's manifest: name, version and features (Forge app contract).
+
+**Uso**
+
+```text
+pbrokkr-cli manifest [-h]
+```
+
+## pbrgen call
+
+Run one feature (an MCP tool) with JSON arguments and print its JSON result (Forge app contract).
+
+**Uso**
+
+```text
+pbrokkr-cli call [-h] [--args JSON] [--library DIR] name
+```
+
+**Opções**
+
+| Opção | O que faz |
+| --- | --- |
+| `name` | nome do preset |
+| `--args` | arguments as a JSON object, or @file.json |
+| `--library` | pasta dos materiais salvos, exportações e layouts (padrão: a preferência salva, senão &lt;Documentos&gt;/PBrokkR) |
+
 ## Macros (`--macro NOME=VALOR`)
 
 Os controles do modo simples do app. Cada um move vários parâmetros de uma vez.
