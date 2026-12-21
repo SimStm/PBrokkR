@@ -8,4 +8,4 @@ Command line: pbrgen/cli.py (`python -m pbrgen`, or pbrgen.cmd / pbrgen.sh at th
 Web app: pbrgen/server.py + web/ (`pbrgen serve`).
 """
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
