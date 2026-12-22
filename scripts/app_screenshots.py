@@ -37,33 +37,38 @@ DOCS_MAX_BYTES = 290 * 1000  # "under 300 KB" in both KB and KiB
 # name, input (None = procedural), preset, view options, window size, crop box (None = whole), README file name
 CASES = [
     ("simple_rock_photo", ROCK, "photo_rock",
-     "layout=default&show=adjust&mode=simple&lang=pt&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20",
+     "area=material&show=adjust&mode=simple&lang=pt&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_simple_rock_photo.jpg"),
     ("advanced_help_popover", ROCK, "photo_rock",
-     "layout=default&show=adjust&mode=advanced&lang=pt&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere"
+     "area=material&show=adjust&mode=advanced&lang=pt&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere"
      "&tiling=2&az=150&el=30", (1600, 900), None, "app_advanced_help.jpg"),
     ("simple_foam_mat", FOAM, "foam_mat",
-     "layout=default&show=adjust&mode=simple&lang=pt&panel=mesh&mesh=plane&tiling=2&az=120&el=18",
+     "area=material&show=adjust&mode=simple&lang=pt&panel=mesh&mesh=plane&tiling=2&az=120&el=18",
      (1600, 900), None, "app_simple_foam_mat.jpg"),
     ("procedural_foam_mix", None, "proc_foam_mix",
-     "layout=default&show=input&mode=simple&lang=pt&mesh=plane&tiling=2&az=140&el=22",
+     "area=material&show=input&mode=simple&lang=pt&mesh=plane&tiling=2&az=140&el=22",
      (1600, 900), None, "app_procedural_card.jpg"),
     ("export_engine_profile", ROCK, "photo_rock",
-     "layout=default&show=export&mode=simple&lang=pt&profile=unreal&mesh=plane&az=150&el=20",
+     "area=export&mode=simple&lang=pt&profile=unreal&mesh=plane&az=150&el=20",
      (1600, 1100), None, "app_export_profiles.jpg"),
     ("layout_classic", ROCK, "photo_rock", "layout=classic&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_layout_classic.jpg"),
     ("layout_compare", ROCK, "photo_rock", "layout=compare&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_layout_compare.jpg"),
     ("command_palette", ROCK, "photo_rock",
-     "layout=default&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=palette",
+     "area=material&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=palette",
      (1600, 900), None, "app_command_palette.jpg"),
     ("save_material_dialog", ROCK, "photo_rock",
-     "layout=default&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=saveAs",
+     "area=material&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=saveAs",
      (1600, 900), None, "app_save_material.jpg"),
     ("english_ui", ROCK, "photo_rock",
-     "layout=default&show=adjust&mode=simple&lang=en&m_relief_depth=1.4&mesh=sphere&tiling=2&az=150&el=25",
+     "area=material&show=adjust&mode=simple&lang=en&m_relief_depth=1.4&mesh=sphere&tiling=2&az=150&el=25",
      (1600, 900), None, "app_english.jpg"),
+    ("welcome", ROCK, "photo_rock", "area=material&lang=pt&welcome=1", (1600, 900), None, "app_welcome.jpg"),
+    ("library_light", ROCK, "photo_rock", "area=library&theme=light&lang=pt&mesh=sphere&tiling=2&az=150&el=25",
+     (1600, 900), None, "app_library_light.jpg"),
+    ("preferences_light", ROCK, "photo_rock", "area=material&theme=light&lang=pt&cmd=preferences",
+     (1600, 900), None, None),
 ]
 # Materials saved into the run's library first, so the Library panel of every screenshot shows real cards.
 LIBRARY = [("rock", "Reef rock", ROCK, "photo_rock"), ("foam", "Foam mat", FOAM, "foam_mat"),
@@ -73,8 +78,9 @@ BROWSERS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
 
 
-def rendered(path, crop=None):
-    """Headless --screenshot sometimes fires before the first preview arrives: the viewport is then flat."""
+def rendered(path, crop=None, view=""):
+    """Headless --screenshot sometimes fires before the first preview arrives: the viewport is then flat.
+    The Library area has its viewport on the right, the others in the middle."""
     if not os.path.isfile(path):
         return False
     image = Image.open(path).convert("L")
@@ -82,7 +88,8 @@ def rendered(path, crop=None):
         return True
     data = np.asarray(image, dtype=np.float32)
     h, w = data.shape
-    return float(data[h // 4:h * 3 // 4, int(w * 0.35):int(w * 0.6)].std()) > 4.0
+    left, right = (0.68, 0.93) if "area=library" in view else (0.35, 0.6)
+    return float(data[h // 4:h * 3 // 4, int(w * left):int(w * right)].std()) > 4.0
 
 
 def upload(base, path):
@@ -149,7 +156,7 @@ def main(argv):
                     pass
                 finally:
                     stop_browser(process)  # the whole process tree, before the next browser starts
-                if rendered(target, crop):
+                if rendered(target, crop, view):
                     break
             image = Image.open(target).convert("RGB")
             if crop:
@@ -158,7 +165,7 @@ def main(argv):
                 image = image.resize((1600, round(image.height * 1600 / image.width)), Image.LANCZOS)
             jpg = os.path.join(CAPTURES, name + ".jpg")
             image.save(jpg, quality=85)
-            line = f"{name} -> {jpg} {'ok' if rendered(target, crop) else 'EMPTY VIEWPORT'} (attempt {attempt})"
+            line = f"{name} -> {jpg} {'ok' if rendered(target, crop, view) else 'EMPTY VIEWPORT'} (attempt {attempt})"
             if docs and docs_name:
                 doc_path, size, quality = save_docs(image, docs_name)
                 line += f"; docs {doc_path} {size // 1024} KB q{quality}"

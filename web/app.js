@@ -8,10 +8,14 @@ import { MACROS, applyMacros, effectiveParams } from "./macros.js";
 import { applyI18n, language, setLanguage, t } from "./i18n.js";
 import { api, postJson } from "./api.js";
 import { initWorkspace } from "./workspace.js";
-import { applyIcons } from "./icons.js";
+import { applyIcons, icon } from "./icons.js";
+import { applyLook, onLook } from "./look.js";
+import { toast } from "./toast.js";
 
 const $ = (id) => document.getElementById(id);
 const RUN_DEBOUNCE_MS = 150;
+const DRAFT_DELAY_MS = 4000;  // how long after the last edit the automatic draft is sent
+const VIEW_BACKGROUND = { dark: 0x202328, light: 0xdfe3e9 };
 const THUMB_ORDER = ["albedo", "height", "normal", "ao", "curvature", "cavity", "roughness", "smoothness", "mask",
                      "tone", "slope", "slope_height", "packed"];
 // Procedural card: the sliders shown for each generator (labels proc.<key> in i18n, help from /api/params).
@@ -55,6 +59,9 @@ const state = {
   exportDir: null,    // a folder chosen for the export; null = <library>/exports/<prefix>
   exportFresh: false, // the export folder already holds exactly this export: nothing to redo
   exporting: false,
+  savedKey: null,     // snapshotKey() of what is on disk (or of the untouched start)
+  dirty: false,       // there is work that no material file holds
+  draftExists: false, // the server holds an automatic draft
 };
 
 const viewer = new Viewer($("viewport"));
@@ -67,7 +74,7 @@ function storageSet(key, value) { try { localStorage.setItem(key, value); } catc
 // ------------------------------------------------------------------------------------------------------------
 // Messages
 
-// Errors show as a toast over the dock (a panel may be behind another tab); a click dismisses it.
+// The current error stays as a card among the notices (web/toast.js) until it is gone; a click dismisses it.
 function showError(message) {
   $("error").hidden = !message;
   $("error").textContent = message || "";
@@ -77,6 +84,79 @@ function showError(message) {
 function setStatus(message) {
   $("status-text").textContent = message || "";
   $("status-text").title = message || "";
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Unsaved work and its automatic draft: DRAFT_DELAY_MS after an edit the whole document goes to the server
+// (POST /api/draft, one file in <library>/.cache). Saving a material clears it; the welcome window, the File menu and
+// a notice after a reload bring it back, with the image that was open.
+
+const snapshotKey = () => JSON.stringify([state.params, state.upload ? state.upload.id : null]);
+let draftTimer = null;
+let draftKey = null;      // the snapshot the server already has
+let draftFailed = false;  // said once per run, not at every edit
+
+function refreshDirty() {
+  const key = snapshotKey();
+  state.dirty = canRun() && key !== state.savedKey;
+  $("unsaved").hidden = !state.dirty;
+  clearTimeout(draftTimer);
+  if (state.dirty && key !== draftKey) draftTimer = setTimeout(flushDraft, DRAFT_DELAY_MS);
+}
+
+const draftBody = () => ({
+  name: state.material?.name || currentStem(), project: state.material?.path || null,
+  document: { preset: state.presetName, base: state.base, overrides: state.overrides, macros: state.macros,
+              material: state.material, upload_id: state.upload ? state.upload.id : null },
+});
+
+async function flushDraft() {
+  clearTimeout(draftTimer);
+  const key = snapshotKey();
+  if (!state.dirty || key === draftKey) return;
+  try {
+    await postJson("/api/draft", draftBody());
+    draftKey = key;
+    state.draftExists = true;
+  } catch (error) {
+    if (!draftFailed) toast(t("draft.failed"), "warn", { detail: error.message });
+    draftFailed = true;
+  }
+}
+
+// `key`: the snapshot that was written (the user may have edited more while the file was being saved).
+function markSaved(key = snapshotKey(), clearDraft = false) {
+  state.savedKey = key;
+  if (clearDraft) {
+    draftKey = null;
+    state.draftExists = false;
+    postJson("/api/draft", { clear: true }).catch(() => {});
+  }
+  refreshDirty();
+}
+
+async function recoverDraft() {
+  const draft = await api("/api/draft?doc=1");
+  state.draftExists = draft.exists;
+  if (!draft.exists) { toast(t("draft.none")); return; }
+  const doc = draft.document;
+  const known = (values) => Object.fromEntries(Object.entries(values || {}).filter(([key]) => key in state.defaults));
+  let image = null;
+  if (doc.upload_id) image = await api(`/api/uploads/${encodeURIComponent(doc.upload_id)}`).catch(() => null);
+  state.base = { ...clone(state.defaults), ...known(doc.base) };
+  state.presetName = doc.preset || "default";
+  state.overrides = known(doc.overrides);
+  state.macros = Object.fromEntries(Object.entries(doc.macros || {}).filter(([name]) => MACROS.some((m) => m.name === name)));
+  state.material = doc.material || null;
+  state.kindChosen = true;
+  state.savedKey = null;
+  if (image) setUpload(image);
+  else clearUpload();
+  draftKey = snapshotKey();
+  refreshDirty();
+  showError("");
+  if (doc.upload_id && !image) toast(t("draft.noImage"), "warn", { title: t("draft.recovered") });
+  else toast(draft.name || currentStem(), "ok", { title: t("draft.recovered") });
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -105,6 +185,7 @@ function recompute() {
   viewer.setFlipGreen(state.params.normal_convention === "directx");
   $("convention-note").hidden = state.params.normal_convention !== "directx";
   updateCli();
+  refreshDirty();
   scheduleRun();
 }
 
@@ -143,6 +224,17 @@ function loadPreset(name, params) {
   recompute();
 }
 
+// A new material without an image: the height comes from the procedural generator.
+function startProcedural() {
+  state.material = null;
+  state.base = clone(state.defaults);
+  state.presetName = "default";
+  state.overrides = { input_kind: "procedural" };
+  state.macros = {};
+  state.kindChosen = true;
+  clearUpload();
+}
+
 // ------------------------------------------------------------------------------------------------------------
 // Step 1: input
 
@@ -179,6 +271,7 @@ async function uploadFile(file) {
   $("file-info").textContent = t("input.uploading", { name: file.name });
   try {
     setUpload(await api("/api/upload", { method: "POST", headers: { "X-Filename": file.name }, body: file }));
+    workspace.setArea("material");
   } catch (error) {
     $("file-info").textContent = t("input.failed");
     showError(error.message);
@@ -197,6 +290,18 @@ function setUpload(info) {
   window.history.replaceState(null, "", url);
   if (!state.kindChosen && info.guess_kind) state.overrides.input_kind = info.guess_kind;
   recompute();
+}
+
+function clearUpload() {
+  state.upload = null;
+  $("drop").classList.remove("compact");
+  $("drop").querySelector("strong").dataset.i18n = "input.drop";
+  applyI18n($("drop"));
+  const url = new URL(window.location.href);
+  url.searchParams.delete("upload");
+  window.history.replaceState(null, "", url);
+  recompute();
+  renderFileInfo();
 }
 
 async function refreshPresets(select) {
@@ -664,7 +769,10 @@ async function exportFull() {
   try {
     state.lastExport = await postJson("/api/export", exportBody());
     showError("");
-    setStatus(t("status.exported", { n: Object.keys(state.lastExport.files).length, dir: state.lastExport.out_dir }));
+    const { files, out_dir: dir } = state.lastExport;
+    setStatus(t("status.exported", { n: Object.keys(files).length, dir }));
+    toast(t("toast.files", { n: Object.keys(files).length }), "ok", { title: t("top.exported"), detail: dir,
+      action: { label: t("prefs.openFolder"), run: () => workspace.reveal(dir) } });
   } catch (error) {
     showError(error.message);
     setStatus("");
@@ -868,6 +976,11 @@ function showLangSwitch() {
   $("lang-switch").textContent = other.toUpperCase();
 }
 
+// The theme button shows the look it switches to.
+function showThemeSwitch() {
+  $("theme-switch").replaceChildren(icon(document.documentElement.dataset.theme === "light" ? "moon" : "sun", 15));
+}
+
 function setLang(lang) {
   setLanguage(lang);
   storageSet("pbrgen.lang", language());
@@ -891,6 +1004,7 @@ function setLang(lang) {
     renderStats();
     renderExportLog();
     renderWarnings(state.lastResult ? state.lastResult.warnings : []);
+    showThemeSwitch();
   }
   updateUrl({ lang: language() });
 }
@@ -990,7 +1104,7 @@ function bindInputs() {
   for (const button of document.querySelectorAll("#thumb-source button")) {
     button.addEventListener("click", () => setThumbSource(button.dataset.source));
   }
-  $("warn-badge").addEventListener("click", () => { workspace.showPanel("maps"); $("warnings").scrollIntoView({ behavior: "smooth" }); });
+  $("warn-badge").addEventListener("click", () => { workspace.revealPanel("maps"); $("warnings").scrollIntoView({ behavior: "smooth" }); });
   $("map-preview-image").addEventListener("click", openZoom);
   $("map-zoom").addEventListener("click", openZoom);
   $("zoom-close").addEventListener("click", () => $("zoom").close());
@@ -1005,10 +1119,12 @@ async function copyCli() {
   updateCli();
   try { await navigator.clipboard.writeText($("cli").value); } catch { $("cli").select(); }
   setStatus(t("top.copied"));
+  toast(t("top.copied"), "ok");
 }
 
 // URL options: ?upload=<id> reopens an upload of this server session, ?preset=<name>, ?mode=simple|advanced,
 // ?lang=pt|en, ?profile=<export profile>, ?m_<macro>=<value> sets a macro, ?q=<search>, ?help=<param> opens its help, ?panel=mesh|light|display,
+// ?theme=dark|light|system for this visit (web/look.js), ?welcome=1 opens the welcome window, ?area= and the panel options are in web/workspace.js,
 // ?mesh=sphere&tiling=2&az=150&el=20&displace=0.08 set the viewer.
 async function init() {
   const query = new URLSearchParams(window.location.search);
@@ -1016,6 +1132,8 @@ async function init() {
   showLangSwitch();
   applyI18n();
   applyIcons();
+  applyLook();
+  onLook((theme) => { viewer.setBackground(VIEW_BACKGROUND[theme]); showThemeSwitch(); });
   [state.schema, state.profiles, state.settings] = await Promise.all([api("/api/params"), api("/api/profiles"),
                                                                      api("/api/settings")]);
   buildProfiles();
@@ -1034,6 +1152,11 @@ async function init() {
     state, viewer, setStatus, showError, setUpload, uploadFile, loadPreset, exportFull, setExportDir, copyCli, canRun,
     currentStem, renderFileInfo, refreshExportStep, resetAll, resetMacros: () => { state.macros = {}; recompute(); },
     setMode: (mode) => { setMode(mode); if (state.mode === "advanced") applyFilter(); }, setLang,
+    snapshotKey, markSaved, flushDraft, recoverDraft, startProcedural,
+  });
+  window.addEventListener("pagehide", () => {
+    if (!state.dirty || snapshotKey() === draftKey) return;
+    navigator.sendBeacon?.("/api/draft", new Blob([JSON.stringify(draftBody())], { type: "application/json" }));
   });
   bindViewerBar();
   bindInputs();
@@ -1065,6 +1188,14 @@ async function init() {
   if (query.get("upload")) {
     try { setUpload(await api(`/api/uploads/${encodeURIComponent(query.get("upload"))}`)); }
     catch (error) { showError(error.message); }
+  }
+  // What the address opened is the start, not an edit: the draft of the last run is only replaced by real work.
+  markSaved();
+  const draft = await api("/api/draft").catch(() => ({ exists: false }));
+  state.draftExists = draft.exists;
+  if (workspace.welcomeAtStart()) workspace.welcome();
+  else if (draft.exists && query.has("upload") && !query.has("preset")) {
+    toast(draft.name || "", "info", { title: t("draft.found"), action: { label: t("draft.recover"), run: () => recoverDraft().catch((e) => showError(e.message)) } });
   }
 }
 

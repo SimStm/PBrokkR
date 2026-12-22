@@ -5,6 +5,31 @@ All notable changes to **PBrokkR (PBRGenerator, `pbrgen`)** are documented here 
 Deep detail lives in OKF bundles under `knowledge/changes/<yyyy-MM-dd>/<feature-or-fix-name>/`.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — Forge look, areas, light theme, welcome window
+
+OKF: [`knowledge/changes/2026-12-22/forge-look-welcome-areas`](knowledge/changes/2026-12-22/forge-look-welcome-areas/README.md)
+
+### Added
+
+- Three areas (**Material**, **Library**, **Export**; keys `1` `2` `3`), each with its own panels.
+- A light theme, a compact density, and notices for what was saved or exported.
+- A welcome window: open an image, start without one, continue the last material, recover the draft.
+- An automatic draft of unsaved work, image included, and an "unsaved" mark in the title bar.
+- Preferences in tabs, with the other Forge apps found on the computer.
+
+### Changed
+
+- The look follows the other Forge apps: same sizes, rounded panels, sentence-case titles.
+- The built-in layout "Default" is now called "Complete".
+
+### Fixed
+
+- An image that was only opened is found again after the app restarts.
+
+## Unreleased — YmirLand
+
+- [Discover YmirLand source and installed folders through the Forge app contract.](knowledge/changes/2026-12-20/ymirland/README.md)
+
 ## [Unreleased]
 
 Nothing yet.

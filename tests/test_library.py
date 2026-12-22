@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from pbrgen import cli, library, thumbnail  # noqa: E402
+from pbrgen import cli, interop, library, server, thumbnail  # noqa: E402
 from test_server import get_json, request, running_server, upload_synthetic  # noqa: E402
 
 
@@ -32,6 +32,58 @@ def test_library_folder_setting_and_default():
             lib.set_root("relative/folder")
         fixed = library.Library(os.path.join(tmp, "fixed"), os.path.join(tmp, "config"))
         assert fixed.describe()["library_fixed"] and fixed.root.endswith("fixed")  # --library wins over the setting
+
+
+def test_draft_is_kept_read_and_cleared():
+    with running_server() as (base, tmp):
+        assert get_json(base, "/api/draft") == (200, {"exists": False})
+        document = {"overrides": {"normal_strength": 9}, "upload_id": None}
+        status, kept = get_json(base, "/api/draft", {"document": document, "name": "rock", "project": None})
+        assert status == 200 and kept["exists"] and kept["name"] == "rock" and "document" not in kept
+        assert get_json(base, "/api/draft")[1] == kept
+        assert get_json(base, "/api/draft?doc=1")[1]["document"] == document
+        assert get_json(base, "/api/library")[1]["categories"] == []  # a draft is not a material
+        for bad in ({}, {"document": []}, {"document": "x"}):
+            assert get_json(base, "/api/draft", bad)[0] == 400
+        for _ in range(2):  # clearing twice is fine
+            assert get_json(base, "/api/draft", {"clear": True}) == (200, {"exists": False})
+        path = os.path.join(tmp, "app", "library", ".cache", "draft.json")
+        for text in ("{half", "[]", '{"format": "pbrgen-draft", "version": 99, "document": {"a": 1}}'):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            assert get_json(base, "/api/draft?doc=1") == (200, {"exists": False})
+
+
+def test_an_opened_image_survives_a_server_restart():
+    with running_server() as (base, tmp):
+        _, info = upload_synthetic(base, tmp)
+        again = server.make_server(0, out_root=os.path.join(tmp, "app"))  # a new server on the same library
+        try:
+            assert again.state.uploads == {}
+            back = again.state.upload_info(info["id"])
+            assert {k: back[k] for k in ("id", "stem", "path", "width", "guess_kind")} == \
+                {k: info[k] for k in ("id", "stem", "path", "width", "guess_kind")}
+            for unknown in ("0" * 16, info["id"][:8] + "0" * 8, "../../secret", "", None):
+                with pytest.raises(server.ApiError):
+                    again.state.upload_info(unknown)
+        finally:
+            again.server_close()
+
+
+def test_forge_apps_are_listed_linked_and_unlinked(tmp_path, monkeypatch):
+    garden = tmp_path / "AskrGarden"
+    (garden / "treegen").mkdir(parents=True)
+    monkeypatch.setattr(interop, "search", lambda slug: None)
+    monkeypatch.setattr(interop, "probe", lambda app: app)
+    found = interop.App("askrgarden", "AskrGarden", "source", garden.as_posix(), ["askrgarden-cli"])
+    monkeypatch.setattr(interop, "recognise", lambda path: found)
+    with running_server() as (base, _):
+        assert get_json(base, "/api/apps")[1]["apps"] == []
+        status, listing = get_json(base, "/api/apps", {"link": garden.as_posix()})
+        assert status == 200 and listing["added"]["slug"] == "askrgarden"
+        assert listing["linked"] == {"askrgarden": garden.as_posix()} and listing["apps"][0]["found_by"] == "linked"
+        assert get_json(base, "/api/apps", {"unlink": "askrgarden"})[1]["linked"] == {}
+        assert get_json(base, "/api/apps", {})[0] == 400
 
 
 def test_names_are_made_safe():

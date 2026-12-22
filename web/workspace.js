@@ -7,19 +7,27 @@ import { confirmDialog, el, fileDialog, openDialog, promptDialog, saveMaterialDi
 import { feedbackDialog } from "./feedback.js";
 import { icon } from "./icons.js";
 import { language, t } from "./i18n.js";
-import { PANELS, PRESETS, addPanel, checkLayout, layoutFile, loadLayout, parseLayoutFile, removePanel } from "./layout.js";
+import { AREAS, HOME, PANELS, PRESETS, addPanel, checkLayout, layoutFile, loadLayout, parseLayoutFile, removePanel } from "./layout.js";
 import { LibraryPanel, MATERIAL_DRAG_TYPE } from "./library.js";
+import { setTheme, theme } from "./look.js";
+import { preferencesDialog } from "./preferences.js";
 import { Shell } from "./shell.js";
+import { toast } from "./toast.js";
+import { welcomeDialog, welcomeOn } from "./welcome.js";
 
 const $ = (id) => document.getElementById(id);
 const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".tga", ".tif", ".tiff", ".bmp", ".webp"];
-const LAYOUT_KEY = "pbrgen.layout";
+const LAYOUT_KEY = "pbrgen.layout";    // before the areas: still read for the material area
+const LAYOUTS_KEY = "pbrgen.layouts";  // { area: dock layout }
+const AREA_KEY = "pbrgen.area";
+const LAST_KEY = "pbrgen.last";        // the last material opened or saved: { name, target }
 const PANEL_ELEMENTS = { input: "step-input", adjust: "step-adjust", export: "step-export", viewport: "viewport-wrap",
                          maps: "panel-maps", library: "panel-library", log: "panel-log" };
 const folderOf = (path) => path.replace(/[\\/][^\\/]*$/, "");
 
 function storageGet(key) { try { return localStorage.getItem(key); } catch { return null; } }
 function storageSet(key, value) { try { localStorage.setItem(key, value); } catch { /* private window */ } }
+function storageJson(key) { try { return JSON.parse(storageGet(key)); } catch { return null; } }
 
 export function initWorkspace(app) {
   const { state } = app;
@@ -29,19 +37,50 @@ export function initWorkspace(app) {
   // ---- dock ----------------------------------------------------------------------------------------------------
   const panels = Object.fromEntries(PANELS.map((id) => [id, { element: $(PANEL_ELEMENTS[id]), title: () => t(`panel.${id}`) }]));
   for (const [id, panel] of Object.entries(panels)) { panel.element.classList.add("dock-panel"); panel.element.dataset.panel = id; }
-  const dock = new Dock($("dock"), panels, (layout) => storageSet(LAYOUT_KEY, JSON.stringify(layout)));
-  let stored = null;
-  try { stored = JSON.parse(storageGet(LAYOUT_KEY)); } catch { /* not JSON: the default */ }
-  // URL options (screenshots, links): ?layout=default|classic|compare, ?show=export,library brings those panels to
-  // the front, ?cmd=<command id> runs a command once the first preview is there (e.g. cmd=palette, cmd=saveAs).
+  // One layout per area; the material and the selection are the same in all of them.
+  const layouts = { material: storageJson(LAYOUT_KEY), ...storageJson(LAYOUTS_KEY) };
+  const dock = new Dock($("dock"), panels, (layout) => {
+    layouts[state.area] = layout;
+    storageSet(LAYOUTS_KEY, JSON.stringify(layouts));
+  });
+  // URL options (screenshots, links): ?area=material|library|export, ?layout=default|classic|compare (in the material
+  // area), ?show=export,library brings those panels to the front, ?cmd=<command id> runs a command once the first
+  // preview is there (e.g. cmd=palette, cmd=saveAs).
   const query = new URLSearchParams(window.location.search);
-  const preset = query.get("layout");
-  dock.setLayout(PRESETS[preset] ? PRESETS[preset]() : loadLayout(stored));
+  const preset = PRESETS[query.get("layout")];
+  const wanted = query.get("area") || (preset || query.has("show") ? "material" : storageGet(AREA_KEY));
+  state.area = AREAS.includes(wanted) ? wanted : "material";
+  dock.setLayout(preset ? preset() : loadLayout(layouts[state.area], state.area));
   for (const id of (query.get("show") || "").split(",")) if (PANELS.includes(id)) dock.setLayout(addPanel(dock.layout, id));
   $("panel-source").remove();
 
+  function showArea() {
+    for (const button of $("area-switch").children) {
+      const on = button.dataset.area === state.area;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+  }
+  for (const button of $("area-switch").children) button.addEventListener("click", () => setArea(button.dataset.area));
+  showArea();
+
+  function setArea(area) {
+    if (area === state.area) return;
+    state.area = area;
+    storageSet(AREA_KEY, area);
+    dock.maximized = null;
+    dock.setLayout(loadLayout(layouts[area], area));
+    showArea();
+  }
+
   const applyLayout = (layout) => dock.change(layout);
+  const resetLayout = () => applyLayout(loadLayout(null, state.area));
   function showPanel(id) { dock.change(addPanel(dock.layout, id)); }
+  // For an action that needs a panel: here when this area has it, else in the panel's own area.
+  function revealPanel(id) {
+    if (!dock.has(id)) setArea(HOME[id]);
+    showPanel(id);
+  }
   function togglePanel(id) {
     if (!dock.has(id)) { showPanel(id); return; }
     const next = removePanel(dock.layout, id);
@@ -59,6 +98,7 @@ export function initWorkspace(app) {
       const saved = await postJson("/api/layouts", { name, layout: layoutFile(name, dock.layout) });
       await refreshLayouts();
       app.setStatus(t("status.layoutSaved", { file: saved.file }));
+      toast(name, "ok", { title: t("toast.layoutSaved"), detail: saved.file });
     } catch (error) { app.showError(error.message); }
   }
 
@@ -79,6 +119,7 @@ export function initWorkspace(app) {
       await postJson("/api/layouts", { name: parsed.name, layout: layoutFile(parsed.name, parsed.layout) });
       await refreshLayouts();
       app.setStatus(t("status.layoutImported", { name: parsed.name }));
+      toast(t("status.layoutImported", { name: parsed.name }), "ok");
     } catch (error) { app.showError(error.message); }
   }
 
@@ -91,6 +132,7 @@ export function initWorkspace(app) {
     try {
       await postJson("/api/layouts/export", { path, layout: layoutFile(name, dock.layout) });
       app.setStatus(t("status.layoutExported", { file: path }));
+      toast(name, "ok", { title: t("toast.layoutExported"), detail: path });
     } catch (error) { app.showError(error.message); }
   }
 
@@ -131,6 +173,7 @@ export function initWorkspace(app) {
     lastDir = folderOf(path);
     try {
       app.setUpload(await postJson("/api/open-image", { path }));
+      setArea("material");
       app.showError("");
       app.setStatus(t("status.opened", { file: path }));
     } catch (error) { app.showError(error.message); }
@@ -139,16 +182,21 @@ export function initWorkspace(app) {
   // target: { path } (a material or preset file anywhere) or { example } (a bundled preset, read-only).
   async function openMaterial(target) {
     try {
+      await app.flushDraft();  // unsaved work stays recoverable (File > Recover the draft) until something new is edited
       const result = await postJson("/api/materials/open", target);
       state.material = { name: result.name, path: result.path, example: result.example };
       // The CLI line names what was opened: a bundled preset by name, a file by its path.
       app.loadPreset(result.example && !result.path ? result.name : result.path, result.params);
       if (result.upload) app.setUpload(result.upload);
+      app.markSaved();
+      remember(result.name, target);
       app.renderFileInfo();
       app.showError("");
       app.setStatus(t("status.opened", { file: result.path || result.name }));
     } catch (error) { app.showError(error.message); }
   }
+
+  const remember = (name, target) => storageSet(LAST_KEY, JSON.stringify({ name, target }));
 
   async function openMaterialDialog() {
     const path = await fileDialog({ mode: "open", title: t("file.openMaterial"), ext: [".json"],
@@ -160,6 +208,7 @@ export function initWorkspace(app) {
 
   async function writeMaterial(body, name) {
     const params = { ...state.params };
+    const key = app.snapshotKey();
     try {
       const saved = await postJson("/api/materials/save", {
         ...body, params, upload_id: state.upload && state.params.input_kind !== "procedural" ? state.upload.id : null,
@@ -167,7 +216,11 @@ export function initWorkspace(app) {
       state.material = { name: saved.name, path: saved.path, example: false, category: body.category };
       app.renderFileInfo();
       app.showError("");
+      app.markSaved(key, true);
+      remember(saved.name, { path: saved.path });
       app.setStatus(t("status.saved", { file: saved.path }));
+      toast(saved.name, "ok", { title: t("toast.saved"), detail: saved.path,
+                                action: { label: t("prefs.openFolder"), run: () => reveal(saved.path) } });
       await library.refresh();
       return saved;
     } catch (error) {
@@ -212,74 +265,25 @@ export function initWorkspace(app) {
 
   // ---- preferences, about, shortcuts ---------------------------------------------------------------------------
 
-  // Preferences, laid out like AskrGarden's: Files (the library folder: change, default, open) and General
-  // (language, layout). Every change applies at once; the dialog only has Close.
-  function preferences() {
-    let path, note, useDefault, openFolder;
-    const segmented = (name, value, options, onPick) => {
-      const box = el("div", { class: "seg", role: "group", dataset: { pref: name } });
-      for (const [id, label] of options) {
-        box.append(el("button", { type: "button", class: id === value ? "active" : "", textContent: label, dataset: { value: id },
-          onclick: (e) => { for (const b of box.children) b.classList.toggle("active", b === e.currentTarget); onPick(id); } }));
-      }
-      return box;
-    };
-    const showLibrary = () => {
-      const s = state.settings;
-      path.textContent = s.library;
-      path.title = s.library;
-      useDefault.disabled = s.library === s.library_default;
-      openFolder.disabled = !s.library_exists;
-    };
-    async function setLibrary(wanted) {
-      try {
-        state.settings = await postJson("/api/settings", { library: wanted });
-        refreshStatusBar();
-        app.refreshExportStep();
-        await Promise.all([library.refresh(), refreshLayouts()]);
-        showLibrary();
-        note.textContent = state.settings.library_fixed ? t("prefs.libraryFixed") : "";
-        note.className = "muted small";
-        app.setStatus(t("status.library", { dir: state.settings.library }));
-      } catch (error) { note.textContent = error.message; note.className = "error small"; }
-    }
-    openDialog({
-      title: t("prefs.title"), id: "prefs-dialog", wide: true,
-      build: () => {
-        path = el("code", { class: "path-box", id: "prefs-library" });
-        note = el("div", { class: "muted small", textContent: state.settings.library_fixed ? t("prefs.libraryFixed") : "" });
-        useDefault = el("button", { type: "button", class: "ghost", id: "prefs-library-default", textContent: t("prefs.useDefault"),
-                                    onclick: () => setLibrary(state.settings.library_default) });
-        openFolder = el("button", { type: "button", class: "ghost", textContent: t("prefs.openFolder"),
-                                    onclick: () => reveal(state.settings.library) });
-        const change = el("button", { type: "button", id: "prefs-library-change", onclick: async () => {
-          const dir = await fileDialog({ mode: "folder", title: t("prefs.library"), startDir: state.settings.library });
-          if (dir) await setLibrary(dir.replace(/\\/g, "/"));
-        } }, el("span", { textContent: t("prefs.change") }));
-        change.prepend(icon("folderOpen", 14));
-        showLibrary();
-        return el("div", { class: "prefs" },
-          el("h4", { class: "form-title", textContent: t("prefs.files") }),
-          el("div", { class: "block-field" },
-            el("span", {}, `${t("prefs.library")}. ${t("prefs.libraryHelp")}`),
-            el("div", { class: "path-row" }, path, change, useDefault, openFolder), note,
-            el("details", { class: "sub" }, el("summary", { textContent: t("prefs.treeTitle") }),
-               el("pre", { class: "tree small", textContent: t("prefs.tree") }))),
-          el("h4", { class: "form-title", textContent: t("prefs.general") }),
-          el("div", { class: "form-row" }, el("span", { textContent: t("prefs.language") }),
-             segmented("lang", language(), [["pt", "Português"], ["en", "English"]], (lang) => app.setLang(lang))),
-          el("div", { class: "form-row" }, el("span", { textContent: t("prefs.mode") }),
-             segmented("mode", state.mode, [["simple", t("top.simple")], ["advanced", t("top.advanced")]], (mode) => app.setMode(mode))),
-          el("h4", { class: "form-title", textContent: t("menu.layout") }),
-          el("div", {}, el("button", { type: "button", id: "prefs-reset-layout", textContent: t("cmd.resetLayout"),
-                                       onclick: () => applyLayout(PRESETS.default()) })));
-      },
-      buttons: [
-        { label: t("prefs.saved"), note: true },
-        { label: t("dlg.close"), primary: true, id: "prefs-close", value: true },
-      ],
-    });
+  async function setLibrary(wanted) {
+    state.settings = await postJson("/api/settings", { library: wanted });
+    refreshStatusBar();
+    app.refreshExportStep();
+    await Promise.all([library.refresh(), refreshLayouts()]);
+    app.setStatus(t("status.library", { dir: state.settings.library }));
   }
+
+  const preferences = (tab) => preferencesDialog({ state, setLibrary, reveal, resetLayout, manageLayouts, reopen: preferences,
+                                                   setLang: app.setLang, setMode: app.setMode }, tab);
+
+  const welcome = () => welcomeDialog({
+    last: storageJson(LAST_KEY), onImage: openImage, onProcedural: () => { app.startProcedural(); setArea("material"); },
+    onOpen: async (target) => { await openMaterial(target); setArea("material"); },
+    onRecover: () => shell.run("recoverDraft"), onLibrary: () => setArea("library"),
+  });
+  // Shown at the start of a plain visit: an address that opens something (a reload, a link, a screenshot) goes there.
+  const welcomeAtStart = () => query.get("welcome") === "1"
+    || (welcomeOn() && !["welcome", "upload", "preset", "cmd", "show", "layout", "area"].some((name) => query.has(name)));
 
   const CREATOR = { name: "Lucas Sims", links: [["sims.dev.br", "https://sims.dev.br"], ["github.com/simstm", "https://github.com/simstm"]] };
 
@@ -309,7 +313,7 @@ export function initWorkspace(app) {
 
   async function feedback() {
     const result = await feedbackDialog({ version: state.settings.version });
-    if (result?.sent) app.setStatus(t(result.status === 200 ? "feedback.again" : "feedback.thanks"));
+    if (result?.sent) toast(t(result.status === 200 ? "feedback.again" : "feedback.thanks"), "ok");
   }
 
   function shortcuts() {
@@ -327,6 +331,12 @@ export function initWorkspace(app) {
   const command = (id, run, extra = {}) => ({ id, title: () => t(`cmd.${id}`), run, ...extra });
   const editable = () => app.canRun();
   const commands = [
+    command("welcome", () => welcome(), { icon: "home" }),
+    command("recoverDraft", () => app.recoverDraft().then(() => setArea("material")).catch((error) => app.showError(error.message)),
+            { icon: "history", enabled: () => state.draftExists }),
+    ...AREAS.map((id, index) => ({ id: `area.${id}`, title: () => t("cmd.area", { name: t(`area.${id}`) }), shortcut: String(index + 1),
+                                   run: () => setArea(id), checked: () => state.area === id })),
+    command("theme", () => setTheme(theme() === "light" ? "dark" : "light"), { icon: "sun" }),
     command("openImage", openImage, { shortcut: "Ctrl+O", icon: "image" }),
     command("openMaterial", openMaterialDialog, { shortcut: "Ctrl+Shift+O", icon: "folderOpen" }),
     command("save", saveMaterial, { shortcut: "Ctrl+S", enabled: editable, icon: "save" }),
@@ -335,7 +345,7 @@ export function initWorkspace(app) {
                                                 enabled: () => editable() && !state.exportFresh && !state.exporting }),
     command("exportTo", async () => { if (await chooseExportDir()) app.exportFull(); }, { enabled: editable }),
     command("openLibrary", () => reveal(state.settings.library), { icon: "library" }),
-    command("preferences", preferences, { shortcut: "Ctrl+,", icon: "sliders" }),
+    command("preferences", () => preferences(), { shortcut: "Ctrl+,", icon: "sliders" }),
     command("resetAll", () => app.resetAll(), { icon: "reset" }),
     command("resetMacros", () => app.resetMacros()),
     command("copyCli", () => app.copyCli(), { enabled: editable, icon: "terminal" }),
@@ -350,7 +360,7 @@ export function initWorkspace(app) {
     command("layoutManage", manageLayouts),
     command("layoutImport", importLayout),
     command("layoutExport", exportLayout),
-    command("resetLayout", () => applyLayout(PRESETS.default()), { icon: "layout" }),
+    command("resetLayout", resetLayout, { icon: "layout" }),
     // one command that switches to the other language; its title is that language's name
     { id: "lang", title: () => (language() === "pt" ? "English" : "Português"), icon: "languages",
       run: () => app.setLang(language() === "pt" ? "en" : "pt") },
@@ -361,10 +371,11 @@ export function initWorkspace(app) {
   // Same order as AskrGarden's menus: File (open, save, export, preferences), Edit, View (panels, layouts, language),
   // Help (palette, shortcuts, feedback, about).
   const menus = () => [
-    { title: t("menu.file"), items: ["openImage", "openMaterial", "-", "save", "saveAs", "-", "export", "exportTo",
+    { title: t("menu.file"), items: ["welcome", "-", "openImage", "openMaterial", "recoverDraft", "-", "save", "saveAs", "-", "export", "exportTo",
                                      "copyCli", "-", "openLibrary", "preferences"] },
     { title: t("menu.edit"), items: ["modeSimple", "modeAdvanced", "-", "resetMacros", "resetAll"] },
     { title: t("menu.view"), items: [
+      ...AREAS.map((id) => `area.${id}`), "-",
       { title: t("menu.panels"), items: PANELS.map((id) => ({ id: `panel.${id}`, title: () => t(`panel.${id}`),
                                                               run: () => togglePanel(id), checked: () => dock.has(id) })) },
       { title: t("menu.layout"), icon: "layout", items: [
@@ -373,7 +384,7 @@ export function initWorkspace(app) {
         ...savedLayouts.map((item) => ({ id: `saved.${item.name}`, title: () => item.name, run: () => useLayoutFile(item.data) })),
         "-", "layoutSave", "layoutImport", "layoutExport", "layoutManage"] },
       "resetLayout",
-      "-", "lang"] },
+      "-", "theme", "lang"] },
     { title: t("menu.help"), items: ["palette", "shortcuts", "-", "feedback", "-", "about"] },
   ];
   const shell = new Shell($("menubar"), commands, menus);
@@ -423,6 +434,6 @@ export function initWorkspace(app) {
       if (window.pbrgen?.done >= 1 || ++tries > 100) { clearInterval(timer); shell.run(query.get("cmd")); }
     }, 200);
   }
-  return { dock, shell, library, retitle, showPanel, saveMaterial, saveMaterialAs, openMaterial, chooseExportDir,
+  return { dock, shell, library, retitle, showPanel, revealPanel, setArea, reveal, welcome, welcomeAtStart, preferences, saveMaterial, saveMaterialAs, openMaterial, chooseExportDir,
            dropMaterial, applyLayout, refreshLayouts, checkLayout, get savedLayouts() { return savedLayouts; } };
 }
