@@ -5,6 +5,10 @@ All notable changes to **PBrokkR (PBRGenerator, `pbrgen`)** are documented here 
 Deep detail lives in OKF bundles under `knowledge/changes/<yyyy-MM-dd>/<feature-or-fix-name>/`.
 Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased — YmirLand
+
+- [Discover YmirLand source and installed folders through the Forge app contract.](knowledge/changes/2026-12-20/ymirland/README.md)
+
 ## [Unreleased]
 
 Nothing yet.
