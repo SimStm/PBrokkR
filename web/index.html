@@ -8,6 +8,16 @@
   <link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // The stored look before the first paint (web/look.js owns it from then on).
+    (() => {
+      const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+      const choice = new URLSearchParams(location.search).get("theme") || read("pbrgen.theme");
+      const light = choice === "light" || (choice === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+      document.documentElement.dataset.theme = light ? "light" : "dark";
+      document.documentElement.dataset.density = read("pbrgen.density") === "compact" ? "compact" : "normal";
+    })();
+  </script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.min.js" } }
   </script>
@@ -16,11 +26,15 @@
   <header id="topbar">
     <span class="brand" title="PBrokkR"><img class="brand-icon" src="brand/pbrokkr-icon.png" alt="" draggable="false"><img class="brand-word" src="brand/pbrokkr-wordmark.png" alt="PBrokkR" draggable="false"></span>
     <nav id="menubar" class="menubar"></nav>
-    <span class="tb-sep"></span>
+    <div id="area-switch" class="area-switch" role="group" data-i18n-title="top.area">
+      <button type="button" data-area="material" data-icon="layers"><span data-i18n="area.material"></span></button>
+      <button type="button" data-area="library" data-icon="library"><span data-i18n="area.library"></span></button>
+      <button type="button" data-area="export" data-icon="download"><span data-i18n="area.export"></span></button>
+    </div>
     <button id="tb-open-image" type="button" class="icon-btn" data-icon="image" data-command="openImage" data-i18n-title="cmd.openImage"></button>
     <button id="tb-open-material" type="button" class="icon-btn" data-icon="folderOpen" data-command="openMaterial" data-i18n-title="cmd.openMaterial"></button>
     <button id="tb-save" type="button" class="icon-btn" data-icon="save" data-command="save" data-i18n-title="cmd.save"></button>
-    <div class="tb-doc"><div id="file-info" class="file-info" data-i18n="top.noFile"></div></div>
+    <div class="tb-doc"><div id="file-info" class="file-info" data-i18n="top.noFile"></div><span id="unsaved" class="unsaved" hidden data-i18n="top.unsaved" data-i18n-title="top.unsavedTitle"></span></div>
     <div class="seg" id="mode-switch" role="group">
       <button type="button" data-mode="simple" data-i18n="top.simple"></button>
       <button type="button" data-mode="advanced" data-i18n="top.advanced"></button>
@@ -28,12 +42,13 @@
     <button id="palette-open" type="button" class="tb-search" data-icon="search" data-icon-size="13" data-i18n-title="top.paletteTitle">
       <span data-i18n="top.palette"></span><kbd>Ctrl+K</kbd>
     </button>
+    <button id="theme-switch" type="button" class="icon-btn" data-command="theme" data-i18n-title="cmd.theme"></button>
     <button id="lang-switch" type="button" class="icon-btn lang" data-lang="en" data-i18n-title="top.lang">EN</button>
     <button id="export" type="button" class="primary tb-export" data-icon="download" data-icon-size="14" disabled><span data-i18n="top.export"></span></button>
   </header>
 
   <div id="dock"></div>
-  <div id="error" class="error-toast" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"><div id="error" class="toast error" role="alert" hidden></div></div>
   <footer id="statusbar">
     <span id="status-text" class="status-text"></span>
     <span class="spacer"></span>

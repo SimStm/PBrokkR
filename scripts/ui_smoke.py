@@ -13,8 +13,11 @@ No extra packages: a minimal WebSocket client (standard library) talks CDP. Chec
  12. "Exportar" writes the maps into <library>/exports/<prefix>, then is disabled until something changes;
      engine profile, profile thumbnails, texture pack (.pbrpack) and the procedural card;
  13. the shell: menu bar, command palette, layout presets, a border that pushes its neighbours, a tab docked on a
-     window edge, a layout saved by name; 14. at 1280 px wide nothing scrolls sideways;
- 15. the language switch turns the UI to English.
+     window edge, a layout saved by name; the areas (one layout each, keys 1 2 3), the light theme (readable text),
+     Preferences in tabs; 14. at 1280 px wide nothing scrolls sideways, in any area;
+ 15. the language switch turns the UI to English;
+ 16. the automatic draft: written after an edit, brought back from the welcome window with its image after the server
+     forgot its uploads, cleared by a save; the welcome window continues the last material and can be turned off.
 The server runs in-process with temporary presets and output folders. A screenshot after the interaction goes to
 out/app/screenshots/ui_smoke.png. Exit code 0 when every check passes.
 
@@ -387,8 +390,10 @@ def main():
         where = page.eval("document.querySelector('#save-dialog .path').textContent")
         page.eval("document.getElementById('save-go').click()")
         page.wait("!!document.querySelector('.lib-card[data-path$=\"rock/ui_smoke.json\"] img')", 60, "library card")
+        page.eval("window.pbrgen.workspace.setArea('library')")  # thumbnails load once their card is on screen
         page.wait("(() => { const i = document.querySelector('.lib-card[data-path$=\"rock/ui_smoke.json\"] img'); "
                   "return i && i.complete && i.naturalWidth > 0; })()", 60, "material thumbnail")
+        page.eval("window.pbrgen.workspace.setArea('material')")
         material_path = os.path.join(library, "materials", "rock", "ui_smoke.json")
         saved = json.load(open(material_path, encoding="utf-8")) if os.path.isfile(material_path) else {}
         thumbs_on_disk = [f for _, _, names in os.walk(os.path.join(library, "thumbnails")) for f in names]
@@ -475,6 +480,7 @@ def main():
         page.wait(f"window.pbrgen.done > {runs}", 120, "back to the photo")
 
         # 13. The shell: menus, palette, layouts, borders, edge docking.
+        page.eval("window.pbrgen.workspace.shell.run('layout.default')")
         menus = page.eval("[...document.querySelectorAll('#menubar .menu-button')].map(b => b.textContent)")
         page.eval("document.querySelector('#menubar .menu-button').click()")
         items = page.eval("[...document.querySelectorAll('.menu-popup .menu-item')].map(i => i.dataset.command)")
@@ -541,6 +547,68 @@ def main():
               layout_file.get("format") == "pbrgen-layout" and layout_file.get("layout", {}).get("kind") == "split",
               layout_path)
 
+        # 13c. Areas: the title bar and the keys 1 2 3 switch the panels; each area keeps its own layout.
+        panels = "[...document.querySelectorAll('#dock .dock-tab')].map(t => t.dataset.panel)"
+        key = ("(k, on) => (on || document.body).dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true}))")
+        material_panels = page.eval(panels)
+        page.eval("document.querySelector('#area-switch [data-area=library]').click()")
+        library_panels = page.eval(panels)
+        page.eval(f"({key})('3')")
+        export_panels = page.eval(panels)
+        page.eval("window.pbrgen.workspace.shell.run('panel.log')")  # closed here, and only here
+        page.eval(f"({key})('1', document.getElementById('export-prefix'))")  # typed in a field: not a shortcut
+        still = page.eval("window.pbrgen.state.area")
+        page.eval(f"({key})('1')")
+        back = page.eval(panels)
+        page.eval(f"({key})('3')")
+        export_again = page.eval(panels)
+        page.eval("window.pbrgen.workspace.shell.run('resetLayout')")
+        export_reset = page.eval(panels)
+        page.eval(f"({key})('1')")
+        check("areas: title bar and keys switch, each area keeps its layout, reset is per area",
+              library_panels == ["library", "viewport"] and export_panels == ["export", "viewport", "log"]
+              and still == "export" and back == material_panels and export_again == ["export", "viewport"]
+              and export_reset == export_panels, f"library {library_panels}, export {export_panels} -> {export_again}")
+
+        # 13d. Light theme: the page follows, and its text colours stay readable (WCAG contrast 4.5) in both themes.
+        contrast = """(() => {
+          const probe = document.body.appendChild(document.createElement('i'));
+          const rgb = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color.match(/[\\d.]+/g).slice(0, 3).map(Number); };
+          const lum = (c) => { const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+                               return .2126 * r + .7152 * g + .0722 * b; };
+          const low = ['--text', '--text-2', '--muted', '--accent', '--macro', '--warn', '--error', '--ok'].map(v => {
+            const [a, b] = [lum(rgb(v)), lum(rgb('--panel'))].sort((x, y) => y - x);
+            return [v, +((a + .05) / (b + .05)).toFixed(2)]; }).filter(([, ratio]) => ratio < 4.5);
+          const panel = lum(rgb('--panel')); probe.remove();
+          return { theme: document.documentElement.dataset.theme, panel, low, view: window.pbrgen.viewer.scene.background.getHex() }; })()"""
+        dark = page.eval(contrast)
+        page.eval("document.getElementById('theme-switch').click()")
+        light = page.eval(contrast)
+        check("light theme: page and 3D background change, text is readable in both themes",
+              dark["theme"] == "dark" and light["theme"] == "light" and light["panel"] > 0.8 > dark["panel"]
+              and light["view"] != dark["view"] and not dark["low"] and not light["low"],
+              f"low contrast: dark {dark['low']}, light {light['low']}")
+
+        # 13e. Preferences: four tabs, no sideways scroll, density applies at once, the other Forge apps are listed.
+        page.eval("window.pbrgen.workspace.shell.run('preferences')")
+        page.wait("!!document.getElementById('prefs-dialog')", 10, "preferences")
+        page.eval("document.querySelector('[data-pref=density] [data-value=compact]').click()")
+        tab_height = page.eval("document.querySelector('.dock-tabs').offsetHeight")
+        page.eval("document.querySelector('[data-pref=density] [data-value=normal]').click()")
+        tabs = page.eval("[...document.querySelectorAll('#prefs-dialog [data-tab]')].map(t => t.dataset.tab)")
+        wide = []
+        for tab in tabs:
+            page.eval(f"document.querySelector('#prefs-dialog [data-tab={tab}]').click()")
+            if tab == "apps":
+                page.wait("!!document.querySelector('#prefs-apps .app-row, #prefs-apps p:not(.small)')", 60, "Forge apps")
+            if page.eval("(b => b.scrollWidth > b.clientWidth)(document.querySelector('#prefs-dialog .dlg-body'))"):
+                wide.append(tab)
+        page.eval("document.getElementById('prefs-close').click()")
+        check("preferences: tabs, compact density, Forge apps",
+              tabs == ["general", "library", "apps", "panels"] and tab_height == 28 and not wide,
+              f"tabs {tabs}, compact tab bar {tab_height} px, too wide: {wide or 'none'}")
+        page.eval("document.getElementById('theme-switch').click()")
+
         # 13b. Help > Leave feedback: the form checks its fields, then posts through the local server to a fake API.
         page.eval("window.pbrgen.workspace.shell.run('feedback')")
         page.wait("!!document.getElementById('fb-send')", 10, "feedback dialog")
@@ -571,11 +639,14 @@ def main():
         # 14. 1280 px wide: no horizontal scroll.
         page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
         page.eval("new Promise(r => setTimeout(r, 300))")
-        widths = page.eval("[document.documentElement.scrollWidth, document.documentElement.clientWidth, "
-                           "document.getElementById('topbar').scrollWidth, "
-                           "document.getElementById('topbar').clientWidth]")
-        check("1280 px wide: no horizontal scroll", widths[0] <= widths[1] and widths[2] <= widths[3],
-              f"page {widths[0]}/{widths[1]}, top bar {widths[2]}/{widths[3]}")
+        measures = {}
+        for area in ("library", "export", "material"):
+            page.eval(f"window.pbrgen.workspace.setArea('{area}')")
+            measures[area] = page.eval("[document.documentElement.scrollWidth, document.documentElement.clientWidth, "
+                                       "document.getElementById('topbar').scrollWidth, "
+                                       "document.getElementById('topbar').clientWidth]")
+        check("1280 px wide: no horizontal scroll", all(w[0] <= w[1] and w[2] <= w[3] for w in measures.values()),
+              f"page and top bar (content/box) {measures}")
 
         # 15. Language switch.
         page.eval("document.querySelector('#lang-switch[data-lang=en]').click()")
@@ -583,6 +654,49 @@ def main():
         help_en = page.eval("document.querySelector('.control[data-key=normal_strength] .help').textContent")
         check("language switch turns the UI to English", "Adjust" in title and "Slope multiplier" in help_en,
               f"step title '{title}'")
+
+        # 16. Draft and welcome window. Clearing the uploads is what a server restart does to an opened image.
+        draft = httpd.state.library.draft
+        page.eval("""(() => { const r = document.querySelector('[data-macro=relief_depth] input[type=range]');
+            r.value = 1.7; r.dispatchEvent(new Event('input', {bubbles: true})); })()""")
+        marked = page.eval("!document.getElementById('unsaved').hidden")
+        deadline = time.time() + 20
+        while time.time() < deadline and (draft(True).get("document") or {}).get("macros", {}).get("relief_depth") != 1.7:
+            time.sleep(0.2)
+        httpd.state.uploads.clear()
+        page.call("Page.navigate", url=f"{base}/?lang=pt")
+        page.wait("!!document.querySelector('#welcome-dialog .welcome-cards button')", 60, "welcome window")
+        offered = page.eval("!document.querySelector('[data-welcome=recover]').disabled")
+        recent = page.eval("[...document.querySelectorAll('#welcome-dialog [data-recent]')].map(b => b.dataset.recent)")
+        page.eval("document.querySelector('[data-welcome=recover]').click()")
+        page.wait("window.pbrgen.done >= 1", 60, "preview of the recovered draft")
+        recovered = page.eval("[window.pbrgen.state.macros.relief_depth, window.pbrgen.state.upload?.stem, "
+                              "window.pbrgen.state.dirty, window.pbrgen.state.material?.name]")
+        check("draft: written after an edit and recovered, image included, after a server restart",
+              marked and offered and "ui_smoke" in recent and recovered == [1.7, info["stem"], True, "ui_smoke"],
+              f"recent {recent}, recovered {recovered}")
+        page.eval("window.pbrgen.workspace.shell.run('save')")
+        page.wait("!window.pbrgen.state.dirty && !!document.querySelector('.toast.ok')", 60, "material saved")
+        deadline = time.time() + 10
+        while time.time() < deadline and draft()["exists"]:
+            time.sleep(0.1)
+        cleared = not draft()["exists"]
+        page.call("Page.navigate", url=f"{base}/?lang=pt")
+        page.wait("!!document.querySelector('#welcome-dialog .welcome-cards button')", 60, "welcome window again")
+        last = page.eval("document.querySelector('[data-welcome=continue] small').textContent")
+        page.eval("document.getElementById('welcome-show').click()")
+        page.eval("document.querySelector('[data-welcome=continue]').click()")
+        page.wait("window.pbrgen.done >= 1", 60, "preview of the last material")
+        continued = page.eval("[window.pbrgen.state.material?.name, window.pbrgen.state.dirty]")
+        page.call("Page.navigate", url=f"{base}/?lang=en")
+        page.wait("!!window.pbrgen?.workspace && !!document.querySelector('.lib-card')", 60, "page without the welcome window")
+        page.eval("new Promise(r => setTimeout(r, 500))")
+        hidden = page.eval("!document.getElementById('welcome-dialog')")
+        check("a save clears the draft; the welcome window continues the last material and can be turned off",
+              cleared and last == "ui_smoke" and continued == ["ui_smoke", False] and hidden,
+              f"last '{last}', continued {continued}, hidden when off {hidden}")
+        page.eval("window.pbrgen.workspace.openMaterial({example: 'proc_bubbles'})")
+        page.wait("window.pbrgen.done >= 1", 60, "example")
 
         shot = page.call("Page.captureScreenshot", format="png")
         target = os.path.join(ROOT, "out", "app", "screenshots", "ui_smoke.png")

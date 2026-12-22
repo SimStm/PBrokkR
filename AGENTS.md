@@ -78,7 +78,7 @@ packaging/           pbrokkr.spec (PyInstaller, two programs in one folder; PBro
 .github/workflows/   release.yml: manual release (patch / minor / major), builds, tags, publishes the GitHub release
 web/                 index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/
                      shell.js (commands, menus, palette), dock.js + layout.js (dock panels), dialogs.js,
-                     library.js, workspace.js, api.js
+                     library.js, workspace.js, look.js (theme, density), toast.js, welcome.js, preferences.js, api.js
 tests/               pytest suites, fixtures/macro_cases.json, js/check_macros.mjs
 scripts/             ui_smoke.py, app_screenshots.py, make_brand_assets.py, validation and comparison sheets
 docs/images/         README screenshots
@@ -112,6 +112,9 @@ These are enforced by tests or by the rules in `knowledge/rules/`:
 - **Every run is reproducible.** `<prefix>_params.json` is written next to the maps and is itself a preset.
 - **Every UI string is bilingual.** Labels live in `web/i18n.js` in pt and en (tested); commands, menus and dialogs
   included.
+- **The Forge look.** Sizes and colours are the tokens at the top of `web/style.css` (two themes, contrast checked by the
+  smoke test); areas, welcome window, notices, draft and Preferences tabs follow the `forge-boilerplate` repository. See
+  `knowledge/product/desktop-shell.md`.
 - **One browser at a time, never the user's library.** See `knowledge/rules/browser-tests.md`.
 - **Generated docs pages are not edited by hand.** `docs/site/reference/params.md`, `reference/cli.md` and
   `mcp/tools.md` (both languages) come from `scripts/docs_reference.py` (`tests/test_docs.py`).

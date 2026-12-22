@@ -28,6 +28,10 @@ function matches(event, shortcut) {
   return event.key.toLowerCase() === key.toLowerCase() || (key === "," && event.key === ",");
 }
 
+// A one-key shortcut (1, 2, 3) belongs to the field being typed in.
+const typing = (target) => Boolean(target?.closest?.("textarea, select, [contenteditable], "
+  + "input:not([type=range], [type=checkbox], [type=radio], [type=button])"));
+
 export class Shell {
   constructor(menuBar, commands, menus) {
     this.menuBar = menuBar;
@@ -107,6 +111,7 @@ export class Shell {
     if (document.querySelector("dialog[open]") && !(event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey))) return;
     for (const command of this.commands.values()) {
       if (!command.shortcut || !matches(event, command.shortcut)) continue;
+      if (command.shortcut.length === 1 && typing(event.target)) return;
       event.preventDefault();
       if (!command.enabled || command.enabled()) command.run();
       return;

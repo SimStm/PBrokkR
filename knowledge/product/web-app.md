@@ -28,7 +28,7 @@ tags: [product, web, ui]
 
 Mesh (plane, sphere, cube, cylinder), tiling 1x-4x, displacement, normal scale, wireframe; light direction,
 sun height, intensity, environment, exposure (Shift + drag moves the light); which maps the material uses and
-the preview resolution (256-2048). DirectX normals are flipped for display, with a note.
+the preview resolution (256-2048). The scene background follows the theme. DirectX normals are flipped for display, with a note.
 
 The maps panel has a "Mapas do pipeline / Arquivos do perfil" switch: the profile view asks `/api/run` for
 `profile_files` (the files `profiles.outputs` would write, at preview size, RGBA shown as RGB) and lists them by

@@ -18,6 +18,15 @@ check("every preset holds every panel once", () => {
   }
 });
 
+check("areas: every panel has a home area whose layout shows it, and the 3D view is in all of them", () => {
+  assert.deepEqual(Object.keys(L.AREA_LAYOUT), L.AREAS);
+  for (const area of L.AREAS) {
+    assert.ok(L.checkLayout(L.AREA_LAYOUT[area]()), area);
+    assert.ok(L.panelsOf(L.AREA_LAYOUT[area]()).includes("viewport"), area);
+  }
+  for (const panel of L.PANELS) assert.ok(L.panelsOf(L.AREA_LAYOUT[L.HOME[panel]]()).includes(panel), panel);
+});
+
 check("a border pushes the panels beside it, the last one first, never below the minimum", () => {
   assert.deepEqual(L.resizeAt([25, 50, 25], 0, 10), [35, 50, 15]);        // the last block gives first
   assert.deepEqual(L.resizeAt([25, 50, 25], 0, 30), [55, 37, 8]);         // then the one before it (cascade)
@@ -105,7 +114,8 @@ check("stored layouts and layout files", () => {
   assert.equal(L.checkLayout({ kind: "tabs", id: "g", tabs: ["nodes"], active: "nodes" }), null);        // unknown panel
   assert.equal(L.checkLayout(L.split("row", [50, 50], [L.group(["maps"]), L.group(["maps"])])), null);   // twice
   assert.equal(L.checkLayout({ kind: "split", id: "s", dir: "row", sizes: [50], children: [] }), null);
-  assert.deepEqual([...L.panelsOf(L.loadLayout("junk"))].sort(), [...L.PANELS].sort());                  // the default
+  assert.deepEqual(L.panelsOf(L.loadLayout("junk", "export")), ["export", "viewport", "log"]);           // the area's own
+  assert.deepEqual(L.loadLayout(good, "export"), good);                    // what the user left there wins
   const file = JSON.parse(JSON.stringify(L.layoutFile("  My layout ", good)));
   assert.deepEqual([file.format, file.version, file.name], ["pbrgen-layout", 1, "My layout"]);
   const parsed = L.parseLayoutFile(file);

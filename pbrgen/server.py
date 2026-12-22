@@ -12,6 +12,10 @@ API (JSON unless noted)
   GET  /api/presets/<name>          the preset's parameters
   GET  /api/settings                the library folder, its default, the settings file, the version
   POST /api/settings                {library: full path or "" for the default} -> the same answer
+  GET  /api/draft[?doc=1]           the automatic draft of unsaved work: {exists, saved, name, project[, document]}
+  POST /api/draft                   {document, name, project} keeps it; {clear: true} removes it
+  GET  /api/apps[?probe=1]          the other SIMSDEV Forge apps found on this computer (pbrgen/interop.py)
+  POST /api/apps                    {link: folder or program} | {unlink: slug} -> the same answer
   GET  /api/browse?dir=&ext=        one folder of this computer for the app's own file dialogs
   POST /api/reveal                  {path}: opens the folder in the system's file manager
   GET  /api/library                 saved materials by category, category suggestions, the examples
@@ -59,7 +63,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 from PIL import Image
 
-from . import __version__, feedback, filters, io, pipeline, procedural, profiles, thumbnail
+from . import __version__, feedback, filters, interop, io, pipeline, procedural, profiles, thumbnail
 from .library import APP_NAME, IMAGE_EXTENSIONS, Library, LibraryError, inside, is_abs, posix
 from .params import Params, describe, strip_meta
 
@@ -178,11 +182,80 @@ class AppState:
                 "width": w, "height": h, "channels": 1 if image.ndim == 2 else image.shape[-1],
                 "guess_kind": guess_kind(image)}
 
+    def _restore_upload(self, upload_id):
+        """An image of an earlier run of the server: its file is still in the session folder, named after the content
+        (the id is the start of the content's SHA-1). True when it is back."""
+        if not re.fullmatch(r"[0-9a-f]{16}", str(upload_id or "")) or not os.path.isdir(self.session_dir):
+            return False
+        for name in os.listdir(self.session_dir):
+            stem, ext = os.path.splitext(name)
+            if not stem.endswith("_" + upload_id[:8]):
+                continue
+            try:
+                with open(os.path.join(self.session_dir, name), "rb") as fh:
+                    data = fh.read()
+            except OSError:
+                continue
+            if hashlib.sha1(data).hexdigest()[:16] == upload_id:
+                self.add_upload(data, stem[:-9] + ext)
+                return True
+        return False
+
     def upload(self, upload_id):
         entry = self.uploads.get(upload_id)
+        if entry is None and self._restore_upload(upload_id):
+            entry = self.uploads[upload_id]
         if entry is None:
             raise ApiError(HTTPStatus.NOT_FOUND, f"unknown upload '{upload_id}' (upload the image again)")
         return entry
+
+
+def apps_listing(state, probe=False):
+    """The other Forge apps and how each was found; probe also asks each one its version. A folder the user chose that
+    is wrong is listed with its problem, not hidden."""
+    linked = state.library.linked_apps
+    apps = []
+    for slug in dict.fromkeys([*interop.KNOWN_APPS, *linked]):
+        if slug == interop.APP_SLUG:
+            continue
+        app, by, error = interop.locate(slug, linked.get(slug))
+        if app is None:
+            if error:
+                apps.append({"slug": slug, "name": interop.name_for(slug), "kind": "unknown", "root": linked.get(slug, ""),
+                             "found_by": by, "version": None, "contract": None, "features": [], "problem": error})
+            continue
+        if probe:
+            try:
+                interop.probe(app)
+            except interop.InteropError as exc:
+                app.problem = str(exc)
+        apps.append(app.public())
+    return {"registry": interop.registry_dir().as_posix(), "linked": linked, "apps": apps}
+
+
+def set_apps(state, body):
+    if body.get("unlink"):
+        state.library.link_app(str(body["unlink"]).strip().lower(), "")
+        return apps_listing(state)
+    path = str(body.get("link") or "").strip()
+    if not path:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "give the app's folder (link) or its id (unlink)")
+    try:
+        app = interop.probe(interop.recognise(path))
+    except interop.InteropError as exc:
+        raise ApiError(exc.status, str(exc)) from None
+    if app.problem:
+        raise ApiError(HTTPStatus.CONFLICT, app.problem)
+    if app.slug == interop.APP_SLUG:
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{path} is {APP_NAME} itself")
+    state.library.link_app(app.slug, path)
+    return dict(apps_listing(state), added=app.public())
+
+
+def set_draft(state, body):
+    if body.get("clear"):
+        return state.library.clear_draft()
+    return state.library.save_draft(body.get("document"), body.get("name"), body.get("project"))
 
 
 def guess_kind(image):
@@ -548,6 +621,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, get_preset(state, path[len("/api/presets/"):]))
             if path == "/api/settings":
                 return self._send(200, settings(state) if method == "GET" else set_settings(state, self._json_body()))
+            if path == "/api/draft":
+                return self._send(200, state.library.draft(query.get("doc", [""])[0] == "1") if method == "GET"
+                                  else set_draft(state, self._json_body()))
+            if path == "/api/apps":
+                return self._send(200, apps_listing(state, query.get("probe", [""])[0] == "1") if method == "GET"
+                                  else set_apps(state, self._json_body()))
             if method == "GET" and path == "/api/browse":
                 extensions = query.get("ext", [""])[0].split(",")
                 return self._send(200, state.library.browse(query.get("dir", [""])[0], extensions, state.presets_dir))
@@ -701,7 +780,6 @@ def watch_presence(server, period_s=5.0, **limits):
 def serve(port=8765, open_browser=False, app=False, library=None, exit_when_closed=False):
     """Runs the web app. exit_when_closed (the desktop program): stop when the window is closed."""
     server = make_server(port, library=library)
-    from . import interop
     interop.register_self(server.state.library.root)  # the other Forge apps find this one (pbrgen/interop.py)
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     stop = "close the window to stop" if exit_when_closed else "Ctrl+C to stop"

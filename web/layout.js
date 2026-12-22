@@ -35,6 +35,18 @@ export const PRESETS = {
   ]),
 };
 
+// The areas of the app (title bar, keys 1 2 3): one job each, with its own dock layout; the material is the same in all.
+// AREA_LAYOUT is what an area shows until the user moves its panels; the presets above fit in any of them.
+export const AREAS = ["material", "library", "export"];
+export const AREA_LAYOUT = {
+  material: () => split("row", [24, 50, 26], [group(["input", "adjust"]), group(["viewport"]), group(["maps"])]),
+  library: () => split("row", [62, 38], [group(["library"]), group(["viewport"])]),
+  export: () => split("row", [30, 44, 26], [group(["export"]), group(["viewport"]), group(["log"])]),
+};
+// The area where a panel lives, for an action that needs it while another area is open.
+export const HOME = { input: "material", adjust: "material", viewport: "material", maps: "material", library: "library",
+                      export: "export", log: "export" };
+
 export function panelsOf(node) {
   return node.kind === "tabs" ? node.tabs : node.children.flatMap(panelsOf);
 }
@@ -265,8 +277,8 @@ export function checkLayout(stored) {
   return layout;
 }
 
-export function loadLayout(stored) {
-  return checkLayout(stored) ?? PRESETS.default();
+export function loadLayout(stored, area = "material") {
+  return checkLayout(stored) ?? AREA_LAYOUT[area]();
 }
 
 // ---- layout files -----------------------------------------------------------------------------------------------

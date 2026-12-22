@@ -7,9 +7,20 @@ tags: [roadmap, persistent-uploads]
 
 # Uploads that survive a server restart
 
-**Status:** proposed · **Priority:** 2 · **Created:** 2026-11-30 · **Updated:** 2026-12-04 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
+**Status:** recheck-in-future · **Priority:** — · **Created:** 2026-11-30 · **Updated:** 2026-12-22 · **Depends on:** — · **Origin:** README "Known limitations" at the 2026-11-30 bootstrap
 
-## What exists today
+## Delivered (2026-12-22)
+
+`AppState.upload` finds an unknown id in `<library>/.cache/session/`, checks the hash of the bytes and registers it
+again; the automatic draft and old `?upload=<id>` addresses keep their image after a restart
+(`tests/test_library.py`, `scripts/ui_smoke.py`). Change:
+[`forge-look-welcome-areas`](../../../changes/2026-12-22/forge-look-welcome-areas/README.md).
+
+## Leftovers
+
+- Nothing prunes the session folder: decide a limit by age or size.
+
+## What existed before
 
 `AppState.uploads` is an in-memory dict; the files are written to `out/app/session/` but the index is lost on restart, so an old `?upload=<id>` link answers 404 and the user must upload again.
 

@@ -46,3 +46,5 @@ folder), `FORGE_APPS_REGISTER=0` turns writing off. A checkout registers `kind: 
 `%ProgramFiles%/<Name>`, `/Applications/<Name>.app`, `~/.local/share/<slug>`, `/opt/<slug>`) → sibling checkouts.
 `interop.recognise(path)` accepts a program folder, `<slug>-cli` itself, a launcher or a source folder (package with
 `__main__.py` + `.venv`). PBrokkR does not call another app yet; the module is there so it can, the same way.
+**Preferences > Forge apps** lists what it finds and links a folder by hand (`apps` in `settings.json`, routes in
+[`library.md`](./library.md)); a linked folder wins over the search.

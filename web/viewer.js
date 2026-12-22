@@ -54,6 +54,8 @@ export class Viewer {
     });
   }
 
+  setBackground(hex) { this.scene.background.set(hex); }
+
   resize() {
     const box = this.canvas.parentElement.getBoundingClientRect();
     this.renderer.setSize(box.width, box.height, false);

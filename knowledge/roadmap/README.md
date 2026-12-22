@@ -14,7 +14,6 @@ Rule: [`../rules/roadmap.md`](../rules/roadmap.md). The folder an item sits in i
 | Priority | Item | Goal | Status |
 | --- | --- | --- | --- |
 | 1 | [`input-kind-auto-detect`](./pending/input-kind-auto-detect/README.md) | Better input-kind auto-detection | proposed |
-| 2 | [`persistent-uploads`](./pending/persistent-uploads/README.md) | Uploads that survive a server restart | proposed |
 | 3 | [`concurrent-preview-and-export`](./pending/concurrent-preview-and-export/README.md) | Preview stays responsive during an export | proposed |
 | 4 | [`rectangular-inputs`](./pending/rectangular-inputs/README.md) | Rectangular inputs without a square crop | proposed |
 | 5 | [`color-png-16bit`](./pending/color-png-16bit/README.md) | 16-bit colour PNG output | proposed |
@@ -43,6 +42,7 @@ None.
 | [`desktop-shell-and-library`](./recheck-in-future/desktop-shell-and-library/README.md) | Menu bar, palette, dock layouts, user library | preferences and layout dialogs and card drag not seen in a browser; three owner decisions |
 | [`mcp-server`](./recheck-in-future/mcp-server/README.md) | `pbrgen mcp` tools for AI agents | try it inside each real agent |
 | [`desktop-app`](./recheck-in-future/desktop-app/README.md) | `pbrokkr` / `pbrokkr-cli` programs and the manual release | double-click on a PC without Python; Linux / macOS on a desktop; signing |
+| [`persistent-uploads`](./recheck-in-future/persistent-uploads/README.md) | Uploads that survive a server restart | prune the session folder by age or size |
 | [`docs-site`](./recheck-in-future/docs-site/README.md) | VitePress user docs, en + pt-BR | publish; owner proof-reads the Portuguese; logo |
 
 ## Done

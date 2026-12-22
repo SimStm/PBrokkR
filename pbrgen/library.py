@@ -6,7 +6,8 @@
       exports/<prefix>/              the default export folder
       layouts/<name>.json            window layouts saved by name
       thumbnails/...                 one PNG per saved material and per bundled example (rebuilt when stale)
-      .cache/session/                images opened in this run;  .cache/exports/  what the last export wrote
+      .cache/session/                images opened in the app;  .cache/exports/  what the last export wrote
+      .cache/draft.json              the automatic draft of unsaved work (one; it names its image in session/)
 
 The app folder (the repository or the installed program) keeps only the bundled presets, shown read-only as
 "Examples". A material file never holds an absolute path. Standard library only; no image maths here.
@@ -16,11 +17,13 @@ import os
 import re
 import shutil
 import sys
+import time
 
 APP_NAME = "PBrokkR"
 MATERIALS_DIR, EXPORTS_DIR, LAYOUTS_DIR, THUMBS_DIR, CACHE_DIR = "materials", "exports", "layouts", "thumbnails", ".cache"
 MATERIAL_FORMAT, MATERIAL_VERSION = "pbrgen-material", 1
 LAYOUT_FORMAT, LAYOUT_VERSION = "pbrgen-layout", 1
+DRAFT_FORMAT, DRAFT_VERSION = "pbrgen-draft", 1
 # Offered in the save dialog; the user may type any other name (a category is just a sub-folder).
 CATEGORY_SUGGESTIONS = ("rock", "ground", "sand", "bark", "wood", "foliage", "metal", "fabric", "water", "foam",
                         "procedural")
@@ -171,6 +174,65 @@ class Library:
                 "library_exists": os.path.isdir(self.root), "library_fixed": self.fixed is not None,
                 "settings_file": posix(self.settings_file), "exports": posix(self.path(EXPORTS_DIR)),
                 "folders": [MATERIALS_DIR, EXPORTS_DIR, LAYOUTS_DIR, THUMBS_DIR, CACHE_DIR]}
+
+    # ---- other Forge apps the user pointed to ------------------------------------------------------------------
+
+    @property
+    def linked_apps(self):
+        """{slug: folder or program} of the apps chosen by hand (Preferences, Forge apps)."""
+        saved = self.settings.get("apps")
+        return {str(k): v for k, v in saved.items() if isinstance(v, str) and v} if isinstance(saved, dict) else {}
+
+    def link_app(self, slug, path):
+        """Remembers where an app is; an empty path forgets it (the app is searched for again)."""
+        apps = {k: v for k, v in self.linked_apps.items() if k != slug}
+        if path:
+            apps[slug] = posix(path)
+        self.settings["apps"] = apps
+        try:
+            write_atomic(self.settings_file, _json_bytes(self.settings))
+        except OSError as exc:
+            raise LibraryError(f"cannot write the settings file: {exc.strerror or exc}", 500) from None
+
+    # ---- the automatic draft: unsaved work, one at a time --------------------------------------------------------
+
+    @property
+    def draft_file(self):
+        return self.path(CACHE_DIR, "draft.json")
+
+    def draft(self, with_document=False):
+        """{exists, saved, name, project}, plus `document` when asked; a broken or newer file counts as none."""
+        try:
+            with open(self.draft_file, encoding="utf-8") as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            return {"exists": False}
+        if not isinstance(data, dict) or data.get("format") != DRAFT_FORMAT or not isinstance(data.get("document"), dict) \
+                or not isinstance(data.get("version"), int) or data["version"] > DRAFT_VERSION:
+            return {"exists": False}
+        keys = ("saved", "name", "project") + (("document",) if with_document else ())
+        return {"exists": True, **{key: data.get(key) for key in keys}}
+
+    def save_draft(self, document, name="", project=None):
+        """Keeps the page's unsaved work (web/app.js, draftDocument). Not validated: it may be half-edited."""
+        if not isinstance(document, dict) or not document:
+            raise LibraryError("the draft must be a document")
+        data = {"format": DRAFT_FORMAT, "version": DRAFT_VERSION, "saved": time.time(), "name": str(name or ""),
+                "project": project or None, "document": document}
+        try:
+            write_atomic(self.draft_file, _json_bytes(data))
+        except OSError as exc:
+            raise LibraryError(f"cannot write the draft: {exc.strerror or exc}", 500) from None
+        return self.draft()
+
+    def clear_draft(self):
+        try:
+            os.remove(self.draft_file)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            raise LibraryError(f"cannot remove the draft: {exc.strerror or exc}", 500) from None
+        return {"exists": False}
 
     # ---- materials -------------------------------------------------------------------------------------------
 

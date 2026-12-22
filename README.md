@@ -249,7 +249,7 @@ The **library** is one folder: `Documents/PBrokkR` by default, changed in **File
   exports/<prefix>/                         default export folder
   layouts/<name>.json                       window layouts saved by name
   thumbnails/                               one PNG per material and per example
-  .cache/                                   session images and export records; safe to delete
+  .cache/                                   opened images, the automatic draft and export records
 ```
 
 - **Save material** (`Ctrl+S`) asks for a name and a **category**: click a suggestion or type any name (a new name
@@ -258,9 +258,14 @@ The **library** is one folder: `Documents/PBrokkR` by default, changed in **File
 - The presets in `presets/` appear as read-only **Examples**; saving one puts a copy in your library.
 - The app has its own file dialog (the same on every system), with thumbnails and a path field.
 
+**Areas, themes and the welcome window.** The app has three areas, **Material**, **Library** and **Export** (title bar, or
+keys `1` `2` `3`): the same material, each with its own panels. It opens with a welcome window (open an image, start
+without one, continue, recover the draft), has a dark and a light theme, and keeps an automatic draft of unsaved work,
+image included.
+
 **Panels and layouts.** Drag a border and the neighbours give way, one after the other, down to a minimum size. Drag
 a tab onto another tab bar to stack it, onto a side of a panel to split it, or onto the edge of the window to give it
-that whole side. **View > Layout** has *Default*, *Classic* (the arrangement before PBrokkR 1.0.0) and *Compare*, plus **Save
+that whole side. **View > Layout** has *Complete*, *Classic* (the arrangement before PBrokkR 1.0.0) and *Compare*, plus **Save
 layout as…**, **Manage layouts…**, **Import layout…** and **Export layout…**: a layout is a small JSON file in
 `<library>/layouts/`.
 
@@ -720,7 +725,8 @@ presets/               JSON presets
 packaging/             PyInstaller spec, entry scripts, Windows installer (pbrokkr.iss), add-to-PATH scripts
 .github/workflows/     release.yml: the manual release (version, build, tag, GitHub release)
 web/                   index.html, app.js, advanced.js, viewer.js, macros.js, i18n.js, style.css, vendor/three/,
-                       shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, api.js (the desktop shell)
+                       shell.js, dock.js, layout.js, dialogs.js, library.js, workspace.js, look.js, toast.js,
+                       welcome.js, preferences.js, api.js (the desktop shell)
 docs/site/             Astro Starlight user documentation (en + pt-BR)
 tests/                 pytest suites, macro fixture, Node parity check
 scripts/               UI smoke test, screenshots, validation sheets
@@ -740,10 +746,11 @@ Web API (all local):
 | `GET /api/profiles` | export profiles: pt / en labels and summaries, fixed normal convention, files |
 | `GET /api/presets`, `GET /api/presets/<name>` | list / read presets |
 | `POST /api/upload` | raw image bytes + `X-Filename` -> id, size, channels, guessed kind |
-| `GET /api/uploads/<id>` | info of an earlier upload in this server session |
+| `GET /api/uploads/<id>` | info of an earlier upload (found again after a server restart) |
 | `POST /api/run` | preview maps as PNG data URLs, timings, seam metrics, input warnings, planned file names |
 | `POST /api/export` | full resolution into the chosen folder, default `<library>/exports/<prefix>/` (maps, manifest, import notes, params, optional pack), warnings |
 | `POST /api/export/status` | whether the last export still matches the parameters (the export button's state) |
+| `/api/draft`, `/api/apps` | the automatic draft of unsaved work; the other Forge apps found or linked |
 | `/api/settings`, `/api/library`, `/api/materials/save`, `/api/materials/open`, `/api/thumb`, `/api/browse`, `/api/open-image`, `/api/reveal`, `/api/layouts*` | library, materials, thumbnails, file dialog, layouts: [`knowledge/product/library.md`](knowledge/product/library.md) |
 
 More detail: [`knowledge/product/architecture.md`](knowledge/product/architecture.md) and
@@ -771,8 +778,8 @@ More detail: [`knowledge/product/architecture.md`](knowledge/product/architectur
   controls firing a run and changing the viewport or the roughness map; "see in advanced"; the search; a help
   popover; an advanced slider; the mesh switch; Shift + drag light; the save dialog (category, thumbnail); export into
   the library and the button going disabled; the texture pack; the menu, the palette and the layouts (a border
-  dragged with the mouse, a tab docked on an edge, a layout saved by name); no horizontal scroll at 1280 px; the
-  language switch (24 checks).
+  dragged with the mouse, a tab docked on an edge, a layout saved by name); the areas, the light theme and Preferences;
+  no horizontal scroll at 1280 px; the language switch; the draft and the welcome window (30 checks).
 - `scripts/validate_step1.py`, `validate_step2.py`, `foam_compare.py` and `foam_variants.py` rebuild comparison
   sheets in `out/`. They and the UI scripts read sample textures from the Driver2Driving project: by default a
   sibling checkout at `../Driver2Driving/Driver2Driving`, or the folder in `PBRGEN_D2D_ROOT`. The pytest suite needs
@@ -786,8 +793,8 @@ Each one is a roadmap item in [`knowledge/roadmap/pending/`](knowledge/roadmap/R
   shadows give wrong relief. Check it in the viewport, and use a real height or a normal map when you have one.
 - The input-kind guess is a simple colour test (grey, blue-violet around (0.5, 0.5, 1), else photo). A tinted height
   map or a very flat photo can be guessed wrong: the card is one click away.
-- The web app keeps its upload index in memory. After a restart, an old `?upload=<id>` link answers 404: open the
-  image again. A saved material keeps its own copy of the input and reopens after a restart.
+- Opened images stay in `<library>/.cache/session/` and nothing prunes that folder yet
+  ([`persistent-uploads`](knowledge/roadmap/recheck-in-future/persistent-uploads/README.md)).
 - One run at a time: a 2048 px export blocks the preview for about 5 s.
 - Preview and `resize` centre-crop to a square: rectangular inputs lose their sides.
 - Normal, packed and albedo PNGs are 8-bit; only the height (PNG16 or EXR) and the slope maps (16-bit RGB / RGBA)
