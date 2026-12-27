@@ -1,10 +1,16 @@
 # Simple mode (macros)
 
-Simple mode has eight controls. Each one is a **macro**: it moves several parameters together, the way a person who
-knows the pipeline would. Under each control the app lists the maps it changes and has a link to the parameters behind
-it in Advanced mode.
+Simple mode has eight controls. Each one is a **macro**: it moves several parameters together, the way a person who knows the pipeline would. Under each control the app lists the maps it changes and has a link to the parameters behind it in Advanced mode.
 
 A macro at its neutral value changes nothing, so the preset you started from stays as it was.
+
+## TL;DR
+
+1. Start with **Relief depth**: most materials need only this.
+2. Balance **Fine grain × large forms** for the distance the surface is seen from.
+3. For a photo, use **Emphasise cracks** and a little **Smooth**.
+4. Turn on **Make tileable** if a seam shows.
+5. Put a control back to its neutral value to undo it.
 
 ## Relief depth
 
@@ -56,7 +62,7 @@ Range 0 to 2.
 
 ## Make tileable
 
-On or off. Removes the seam of an input that does not repeat. See [Making it tile](/inputs/seamless).
+On or off. Removes the seam of an input that does not repeat. See [Making it tile](../inputs/seamless.md).
 
 ## Invert relief
 
@@ -70,5 +76,18 @@ On or off. Swaps high and low, for images where dark is high.
 pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.6 --macro seamless=on
 ```
 
-`pbrokkr-cli macros` lists them with their ranges. The app and the command line compute macros with the same arithmetic,
-so the same values give the same files.
+`pbrokkr-cli macros` lists them with their ranges. The app and the command line compute macros with the same arithmetic, so the same values give the same files.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| The material looks like wax | **Smooth** is too high | Lower it |
+| **Emphasise cracks** does nothing | It works on a photo only | Check the kind in **1 · Input** |
+| The gaps look too dark in the engine | The engine adds its own shadow to the baked one | Lower **Shadow in the gaps (AO)**, down to 0 |
+
+## Related
+
+- [Advanced mode](advanced-mode.md)
+- [Making it tile](../inputs/seamless.md)
+- [Your first material](../guide/first-material.md)

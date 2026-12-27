@@ -1,20 +1,24 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { app, groups } from './scripts/pages.mjs';
+
+// The sidebar follows scripts/pages.mjs; the text of each link is the title of the page.
+const slug = (id) => id.replace(/(^|\/)index$/, '');
 
 export default defineConfig({
-    site: 'https://forge.sims.dev.br',
-    base: '/pbrokkr/docs/',
+    site: app.site,
+    base: app.base,
+    trailingSlash: 'always',
     integrations: [starlight({
-        title: 'PBrokkR', favicon: '/brand/pbrokkr-icon.png',
+        title: app.name, favicon: '/brand/pbrokkr-icon.png',
+        customCss: ['./src/styles/docs.css'],
         defaultLocale: 'root',
         locales: { root: { label: 'English', lang: 'en' }, 'pt-br': { label: 'Português', lang: 'pt-BR' } },
         sidebar: [
             { slug: '' },
-            ...[
-                ['guide','Guide','Guia'], ['inputs','Inputs','Entradas'], ['maps','Maps','Mapas'],
-                ['export','Export','Exportação'], ['mcp','MCP','MCP'], ['reference','Reference','Referência']
-            ].map(([directory,label,pt]) => ({ label, translations: { 'pt-BR': pt }, items: [{ autogenerate: { directory } }] })),
-            { slug: 'limitations' }
-        ]
-    })]
+            ...groups.map((g) => ({
+                label: g.label, translations: { 'pt-BR': g.pt }, collapsed: g.label === 'Parameters', items: g.pages.map((id) => ({ slug: slug(id) })),
+            })),
+        ],
+    })],
 });

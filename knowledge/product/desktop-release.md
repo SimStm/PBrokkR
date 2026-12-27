@@ -62,8 +62,7 @@ Manual only (`workflow_dispatch`, input `bump`: patch / minor / major). Nothing 
    equals `PBrokkR <v>`, `params --json`, a procedural `generate`); zip `pbrokkr-<v>-<platform>.zip` holding the
    folder `pbrokkr-<v>-<platform>/` plus `README.md` copied from `packaging/README.md`; uploaded as a workflow
    artifact. That README is for users of the programs only (what is in the folder, first start, the app, the CLI,
-   MCP, settings); the repository is private, so the repository README, source and build steps and licence notes
-   never go into a release (`tests/test_release.py`). Next to it goes the add-to-PATH script (below). Before the
+   MCP, settings); the repository README, with its source and build steps, never goes into a release (`tests/test_release.py`). Next to it goes the add-to-PATH script (below). Before the
    zip, the installers (below) are made, installed and checked on the runner. Both programs carry the PBrokkR icon
    (`packaging/pbrokkr.ico` / `.icns`, from `scripts/make_brand_assets.py`); everything goes up as a workflow
    artifact (`release/*`).
@@ -75,7 +74,7 @@ Manual only (`workflow_dispatch`, input `bump`: patch / minor / major). Nothing 
 `release.py apply` turns the `## [Unreleased]` notes into `## [<v>] - <date>` and leaves a fresh `Nothing yet.`; a
 version that already has a section is left as it is; an empty Unreleased becomes "Maintenance release". The workflow
 token needs `contents: write` (declared in the workflow; the repository default is read-only). The repository is
-private, so Actions minutes count (macOS at 10x).
+public since 1.1.0.
 
 ## Installers
 

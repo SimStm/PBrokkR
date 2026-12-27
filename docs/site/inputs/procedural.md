@@ -1,9 +1,16 @@
 # Procedural heights
 
-With the **Generate (procedural)** kind there is no input image: a generator draws the height from a **seed**. The
-result always tiles, looks the same at any resolution, and the same seed always gives the same image.
+With the **Generate (procedural)** kind there is no input image: a generator draws the height from a **seed**. The result always tiles, looks the same at any resolution, and the same seed always gives the same image.
 
 ![The four procedural presets: the height above, the lit result below](/images/cmp_procedural.jpg)
+
+## TL;DR
+
+1. Click the **Generate (procedural)** card in **1 · Input**.
+2. Choose a generator: bubbles, ropes, billows or layers.
+3. Change the seed for another arrangement with the same character.
+4. Mix generators with `proc_layers`, for example `billows:add:1, bubbles:max:0.8`.
+5. Set the size of the export: there is no input to take it from.
 
 ## The generators
 
@@ -18,8 +25,7 @@ result always tiles, looks the same at any resolution, and the same seed always 
 
 ![The same generator with four seeds](/images/cmp_proc_seed.jpg)
 
-Change `proc_seed` to get another arrangement with the same character. In the app, the dice button next to the seed
-picks a new one.
+Change `proc_seed` to get another arrangement with the same character. In the app, the dice button next to the seed picks a new one.
 
 ## Mixing generators
 
@@ -46,3 +52,16 @@ pbrokkr-cli generate --kind procedural -p proc_bubbles --size 2048 --set proc_se
 ```
 
 `--size` sets the resolution, since there is no input to take it from.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| A setting of a generator changes nothing | Another generator is selected, or `proc_layers` is filled | Clear `proc_layers`, or change the generator |
+| `proc_layers` gives an error | An item is not `generator:mode:weight` | Use the modes `add`, `max` and `multiply`, with commas between items |
+
+## Related
+
+- [Parameters: Procedural](../params/procedural.md)
+- [Input kinds](index.md)
+- [Texture pack (.pbrpack)](../export/texture-pack.md)

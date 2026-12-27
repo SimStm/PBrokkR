@@ -1,8 +1,15 @@
 # Servidor MCP para agentes de IA
 
-O **Model Context Protocol** (MCP) permite que um agente de IA chame ferramentas oferecidas por um programa. O servidor
-MCP do PBrokkR dá ao agente as mesmas coisas que você faz no app e na linha de comando: gerar os mapas de uma imagem,
-ver uma prévia, ler a ajuda de um parâmetro, listar presets e salvar um material na sua biblioteca.
+O **Model Context Protocol** (MCP) permite que um agente de IA chame ferramentas oferecidas por um programa. O servidor MCP do PBrokkR dá ao agente as mesmas coisas que você faz no app e na linha de comando: gerar os mapas de uma imagem, ver uma prévia, ler a ajuda de um parâmetro, listar presets e salvar um material na sua biblioteca.
+
+## TL;DR
+
+1. Instale o PBrokkR e encontre o caminho completo do `pbrokkr-cli`.
+2. Adicione-o ao seu agente com o argumento `mcp`: escolha o seu agente abaixo.
+3. Peça primeiro uma prévia, e depois os arquivos.
+4. Leia a pasta de saída antes de aprovar uma chamada `generate`.
+
+## O que você pede {#ask}
 
 Você pede em palavras simples, por exemplo:
 
@@ -24,18 +31,15 @@ e o agente chama `preview` e depois `generate`, com os parâmetros certos.
 | `list_profiles` | Os perfis de exportação de engine e os arquivos deles |
 | `get_library`, `list_materials`, `save_material` | A sua biblioteca: onde está, o que tem nela e como salvar um material novo |
 
-Descrições e argumentos completos: [Referência das ferramentas](/pt-BR/mcp/tools).
+Descrições e argumentos completos: [Referência das ferramentas](./tools.md).
 
-O servidor roda o mesmo pipeline que todo o resto: uma chamada `generate` grava os mesmos bytes que a linha de comando
-com os mesmos parâmetros.
+O servidor roda o mesmo pipeline que todo o resto: uma chamada `generate` grava os mesmos bytes que a linha de comando com os mesmos parâmetros.
 
 ## O comando que o agente precisa iniciar
 
-O servidor conversa por **stdio**: o programa do agente o inicia e troca mensagens pela entrada e pela saída dele. Você
-não o executa à mão. Você o adiciona à configuração do agente.
+O servidor conversa por **stdio**: o programa do agente o inicia e troca mensagens pela entrada e pela saída dele. Você não o executa à mão. Você o adiciona à configuração do agente.
 
-Com o programa baixado ([Instalar](/pt-BR/guide/install)), o agente inicia o `pbrokkr-cli` com o argumento `mcp`, e
-nada mais é preciso. Troque `C:\Tools\PBrokkR` pela pasta que você descompactou:
+Com o programa baixado ([Instalar](../guide/install.md)), o agente inicia o `pbrokkr-cli` com o argumento `mcp`, e nada mais é preciso. Troque `C:\Tools\PBrokkR` pela pasta que você descompactou:
 
 ::: code-group
 
@@ -51,9 +55,7 @@ args      mcp
 
 :::
 
-A partir do código-fonte, o agente inicia o Python do ambiente virtual do projeto, com três coisas. Troque
-`C:\Tools\PBRGenerator` pela pasta do checkout. As páginas de cada agente abaixo mostram esta forma; para o programa
-baixado, use o comando acima e deixe de fora o `PYTHONPATH`.
+A partir do código-fonte, o agente inicia o Python do ambiente virtual do projeto, com três coisas. Troque `C:\Tools\PBRGenerator` pela pasta do checkout. As páginas de cada agente abaixo mostram esta forma; para o programa baixado, use o comando acima e deixe de fora o `PYTHONPATH`.
 
 ::: code-group
 
@@ -71,32 +73,36 @@ env       PYTHONPATH = /opt/PBRGenerator
 
 :::
 
-`PYTHONPATH` diz ao Python onde está o pacote `pbrgen`. Acrescente `--library <pasta>` aos argumentos para usar uma
-pasta de biblioteca diferente da definida nas Preferências do app.
+`PYTHONPATH` diz ao Python onde está o pacote `pbrgen`. Acrescente `--library <pasta>` aos argumentos para usar uma pasta de biblioteca diferente da definida nas Preferências do app.
 
 ## Configure no seu agente
 
 | Agente | Página |
 | --- | --- |
-| Claude Code, Claude Desktop | [Claude](/pt-BR/mcp/claude) |
-| Codex | [Codex](/pt-BR/mcp/codex) |
-| OpenCode | [OpenCode](/pt-BR/mcp/opencode) |
-| Cursor, Grok Build | [Cursor e Grok Build](/pt-BR/mcp/cursor) |
-| Antigravity | [Antigravity](/pt-BR/mcp/antigravity) |
-| Qualquer outro que fale MCP por stdio | [Qualquer cliente stdio](/pt-BR/mcp/generic) |
+| Claude Code, Claude Desktop | [Claude](./claude.md) |
+| Codex | [Codex](./codex.md) |
+| OpenCode | [OpenCode](./opencode.md) |
+| Cursor, Grok Build | [Cursor e Grok Build](./cursor.md) |
+| Antigravity | [Antigravity](./antigravity.md) |
+| Qualquer outro que fale MCP por stdio | [Qualquer cliente stdio](./generic.md) |
 
 ## O que ele pode tocar
 
-- Ele lê as imagens que você indicar e grava onde você disser, ou em `exports/` na sua biblioteca quando você não
-  disser.
+- Ele lê as imagens que você indicar e grava onde você disser, ou em `exports/` na sua biblioteca quando você não disser.
 - Ele não abre conexões de rede e não tem nenhuma ferramenta que apague arquivos.
-- O seu agente pede permissão antes de cada chamada de ferramenta, a menos que você tenha dito para não pedir. Leia a
-  pasta de uma chamada `generate` antes de aprovar.
+- O seu agente pede permissão antes de cada chamada de ferramenta, a menos que você tenha dito para não pedir. Leia a pasta de uma chamada `generate` antes de aprovar.
 
-## Se não conectar
+## Solução de problemas
 
-1. Execute o comando você mesmo em um terminal: ele deve imprimir uma linha que começa com `PBrokkR MCP` e depois
-   esperar. Pressione `Ctrl+C` para parar.
-2. `No module named pbrgen` (só na forma a partir do código): o `PYTHONPATH` está faltando ou aponta para a pasta errada.
-3. O caminho tem espaços: mantenha-o como uma única string na configuração, sem aspas extras dentro.
-4. Confira com o teste em [Qualquer cliente stdio](/pt-BR/mcp/generic#teste-manual).
+| O que você vê | Por quê | Solução |
+| --- | --- | --- |
+| O agente não conecta | O comando ou o caminho dele está errado | Rode em um terminal: ele deve imprimir uma linha que começa com `PBrokkR MCP` e esperar. `Ctrl+C` encerra |
+| `No module named pbrgen` | O `PYTHONPATH` falta ou aponta para outra pasta (só a partir do código-fonte) | Aponte-o para a pasta do código |
+| O caminho tem espaços | Ele foi dividido ou recebeu aspas duas vezes | Mantenha como um texto só, sem aspas extras dentro |
+| Você quer testar sem um agente | O agente esconde a resposta do servidor | Siga [Qualquer cliente stdio](./generic.md) |
+
+## Relacionados
+
+- [Referência das ferramentas](tools.md)
+- [Linha de comando](../reference/cli.md)
+- [Instalar e executar](../guide/install.md)

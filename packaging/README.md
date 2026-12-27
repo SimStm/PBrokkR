@@ -26,6 +26,10 @@ live outside it, so a new version can simply replace this folder.
 
 ## Using the app
 
+The app opens with a welcome window: open an image, start without one, continue the last material or recover the
+automatic draft of unsaved work. The three areas in the title bar (keys `1` `2` `3`) are *Material*, *Library* and
+*Export*.
+
 1. **Input**: drop an image (PNG, JPG, TGA, TIFF, 8 or 16 bits) or pick *Generate (procedural)*, and say what it is:
    a photo, a height map or a normal map.
 2. **Adjust**: *Simple* mode has a few sliders (relief depth, sharpness, roughness...); *Advanced* mode shows every
@@ -34,7 +38,7 @@ live outside it, so a new version can simply replace this folder.
    press *Export*.
 
 Your work lives in the **library folder** (`Documents/PBrokkR` by default; change it in *File > Preferences*):
-saved materials, exports, layouts and thumbnails. *Ctrl+K* finds any command; *F1* lists the shortcuts.
+saved materials, exports, layouts and thumbnails. The same window has a light theme. *Ctrl+K* finds any command; *F1* lists the shortcuts.
 
 The app works offline. The only thing that ever leaves your computer is *Help > Leave your feedback*, and only when
 you press *Send*.
@@ -105,11 +109,15 @@ configurações ficam fora dela, então uma versão nova pode simplesmente subst
 
 ## Usando o app
 
+O app abre com uma janela de boas-vindas: abra uma imagem, comece sem imagem, continue o último material ou recupere o
+rascunho automático do que não foi salvo. As três áreas da barra de título (teclas `1` `2` `3`) são *Material*,
+*Biblioteca* e *Exportar*.
+
 1. **Entrada**: arraste uma imagem ou escolha *Gerar (procedural)*, e diga o que ela é.
 2. **Ajustes**: o modo *Simples* tem poucos controles; o *Avançado* mostra todos os parâmetros com ajuda.
 3. **Exportar**: escolha os mapas, o tamanho e o perfil de engine, e clique em *Exportar*.
 
-Seu trabalho fica na **pasta da biblioteca** (`Documentos/PBrokkR` por padrão; troque em *Arquivo > Preferências*).
+Seu trabalho fica na **pasta da biblioteca** (`Documentos/PBrokkR` por padrão; troque em *Arquivo > Preferências*, onde também fica o tema claro).
 *Ctrl+K* busca qualquer comando; *F1* mostra os atalhos. O app funciona sem internet: só o *Ajuda > Deixe seu
 Feedback* sai do computador, e só quando você clica em *Enviar*.
 

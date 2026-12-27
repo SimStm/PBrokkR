@@ -1,8 +1,13 @@
 # Texture pack (.pbrpack)
 
-A **texture pack** is one file that holds a whole material: the maps, the manifest that describes them, and a small
-descriptor. AskrGarden (the tree generator) imports it in one step and fills every slot of a PBR material node, with
-the right colour space and normal convention.
+A **texture pack** is one file that holds a whole material: the maps, the manifest that describes them, and a small descriptor. AskrGarden (the tree generator) imports it in one step and fills every slot of a PBR material node, with the right colour space and normal convention.
+
+## TL;DR
+
+1. In **3 · Export**, tick **Write the pack**.
+2. Choose the **Kind**: generic, bark, leaf or ground.
+3. Export: `<prefix>.pbrpack` appears beside the maps.
+4. In AskrGarden, import it on a PBR material node.
 
 ## Making one
 
@@ -15,8 +20,7 @@ In the Export panel, tick **Write the pack** and choose a **Kind**:
 | **leaf** | Leaves and fronds | Cut-out by the albedo's alpha, two-sided |
 | **ground** | Soil, rock, terrain | Opaque, one-sided |
 
-The pack is written next to the maps as `<prefix>.pbrpack`. The loose files are written too. A pack holds PNG maps
-only, so it is not available with the Godot profile or with an EXR height.
+The pack is written next to the maps as `<prefix>.pbrpack`. The loose files are written too. A pack holds PNG maps only, so it is not available with the Godot profile or with an EXR height.
 
 ```powershell
 pbrokkr-cli generate --kind procedural -p proc_ropes --pack bark -o out\bark
@@ -57,5 +61,18 @@ bark.pbrpack
 }
 ```
 
-The same parameters always produce the same pack, byte for byte, so a pack can be kept in version control and
-compared.
+The same parameters always produce the same pack, byte for byte, so a pack can be kept in version control and compared.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| The pack is not available | The Godot profile, or an EXR height, is chosen | Choose another profile, or a PNG height |
+| Leaves are solid rectangles | The kind is not leaf, or the albedo has no alpha | Choose **Leaf** and use an image with a transparent background |
+| Leaves are seen from one side only | `texpack_double_sided` is off | Set it to `on` or `auto` |
+
+## Related
+
+- [Parameters: Texture pack](../params/texture-pack.md)
+- [Working with other Forge apps](forge-apps.md)
+- [Exporting](index.md)

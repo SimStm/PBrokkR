@@ -1,8 +1,12 @@
 # Codex
 
-See [MCP overview](/mcp/) for what the server does. The examples run PBrokkR from the source code in `C:\Tools\PBRGenerator` (replace it with your folder).
-With the downloaded program, the command is `pbrokkr-cli` (`pbrokkr-cli.exe` on Windows) with the argument
-`mcp`, and no `PYTHONPATH`: see [the command an agent must start](/mcp/#the-command-an-agent-must-start).
+See [MCP overview](./index.md) for what the server does. The examples run PBrokkR from the source code in `C:\Tools\PBRGenerator` (replace it with your folder). With the downloaded program, the command is `pbrokkr-cli` (`pbrokkr-cli.exe` on Windows) with the argument `mcp`, and no `PYTHONPATH`: see [the command an agent must start](./index.md#the-command-an-agent-must-start).
+
+## TL;DR
+
+1. Run `codex mcp add pbrokkr` with the full path of the program after `--`.
+2. Or write the server in `~/.codex/config.toml`, with the path between single quotes.
+3. Check it with `codex mcp list`.
 
 ## With the command
 
@@ -37,9 +41,22 @@ args = ["-m", "pbrgen", "mcp"]
 PYTHONPATH = 'C:\Tools\PBRGenerator'
 ```
 
-Single quotes keep the backslashes of a Windows path as they are. The Codex extension for editors reads the same
-file.
+Single quotes keep the backslashes of a Windows path as they are. The Codex extension for editors reads the same file.
 
 ## Try it
 
 > Use pbrokkr to describe the parameter `normal_strength`, in Portuguese.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| The server does not start | The path of the program is wrong or not complete | Use the full path; in JSON, write each backslash twice |
+| `No module named pbrgen` | `PYTHONPATH` is missing or points to another folder (source code only) | Set it to the folder of the checkout |
+| The agent does not show the tools | It reads its settings only when it starts | Close it completely and open it again |
+
+## Related
+
+- [MCP server for AI agents](index.md)
+- [Tool reference](tools.md)
+- [Any stdio client](generic.md)

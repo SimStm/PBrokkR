@@ -177,10 +177,10 @@ pbrokkr-cli serve --app
 The interface is in Portuguese by default; the **EN** / **PT** button in the top bar (or View > English / Português)
 switches it, and the choice is remembered.
 
-**Top bar** (the same arrangement as AskrGarden's): the menus (**File, Edit, View, Help**), buttons for open image,
-open material and save, the open file and its size, the Simple / Advanced switch, **Command palette** (`Ctrl+K`), the
-language button and **Export**. Every action is a command, so it is in a menu, in the palette and, for the common
-ones, on a shortcut: `Ctrl+O` open image, `Ctrl+Shift+O` open material, `Ctrl+S` save material, `Ctrl+Shift+S` save
+**Top bar** (the same arrangement as AskrGarden's): the menus (**File, Edit, View, Help**), the three areas (**Material,
+Library, Export**), buttons for open image, open material and save, the open file with its size and the "unsaved" mark,
+the Simple / Advanced switch, **Command palette** (`Ctrl+K`), the theme and language buttons and **Export**. Every action is a command, so it is in a menu, in the palette and, for the common
+ones, on a shortcut: `1` `2` `3` the areas, `Ctrl+O` open image, `Ctrl+Shift+O` open material, `Ctrl+S` save material, `Ctrl+Shift+S` save
 as, `Ctrl+E` export, `Ctrl+,` preferences, `F1` shortcuts. File > Copy the command line (CLI) copies the equivalent
 command; Help has the palette, the shortcuts, Leave your feedback and About.
 
@@ -200,20 +200,21 @@ command; Help has the palette, the shortcuts, Leave your feedback and About.
   environment, exposure; Shift + drag moves the light) and **Display** (which maps the material uses; preview
   resolution 256 to 2048 px).
 - **Maps**: click one to see it larger, "2x2" to see it tiled. "Pipeline maps / Profile files" switches the
-  thumbnails between the pipeline's maps and the files the active export profile will write.
+  thumbnails between the pipeline's maps and the files the active export profile will write. Input warnings show below.
 - **Library**: your materials by category and the bundled examples, with thumbnails and a search field.
-- **Log**: the export log, stage timings and input warnings.
+- **Log**: the export log and stage timings.
 
 Previews update live. The resize, seamless and height-estimation stages are cached per image, so a normal or AO
 change only redoes the derived maps. **Export** writes the maps and `<prefix>_params.json` to
 `<library>/exports/<prefix>/`, or to the folder you choose.
 
-The URL keeps the state, so a view can be bookmarked on the same machine:
+The URL keeps the open image, the mode and the language across a reload. It also accepts these options, for links and
+screenshots on the same machine:
 
 ```
 ?upload=<id>&preset=<name>&mode=simple|advanced&lang=pt|en&profile=unity_urp&m_relief_depth=1.4
 &help=normal_strength&q=<search>&panel=mesh|light|display&mesh=sphere&tiling=2&az=150&el=30
-&layout=default|classic|compare&show=export,library
+&area=material|library|export&theme=dark|light|system&welcome=1&layout=default|classic|compare&show=export,library
 ```
 
 ## Quick start: command line
