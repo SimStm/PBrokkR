@@ -6,6 +6,10 @@ Deep detail lives in OKF bundles under `knowledge/changes/<yyyy-MM-dd>/<feature-
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.2.0] - 2026-12-27
+
 ### Added
 
 - Three areas (**Material**, **Library**, **Export**; keys `1` `2` `3`), each with its own panels. ([forge-look-welcome-areas](knowledge/changes/2026-12-22/forge-look-welcome-areas/README.md))
