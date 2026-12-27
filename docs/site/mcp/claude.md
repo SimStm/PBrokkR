@@ -1,8 +1,13 @@
 # Claude Code and Claude Desktop
 
-See [MCP overview](/mcp/) for what the server does. The examples run PBrokkR from the source code in `C:\Tools\PBRGenerator` (replace it with your folder).
-With the downloaded program, the command is `pbrokkr-cli` (`pbrokkr-cli.exe` on Windows) with the argument
-`mcp`, and no `PYTHONPATH`: see [the command an agent must start](/mcp/#the-command-an-agent-must-start).
+See [MCP overview](./index.md) for what the server does. The examples run PBrokkR from the source code in `C:\Tools\PBRGenerator` (replace it with your folder). With the downloaded program, the command is `pbrokkr-cli` (`pbrokkr-cli.exe` on Windows) with the argument `mcp`, and no `PYTHONPATH`: see [the command an agent must start](./index.md#the-command-an-agent-must-start).
+
+## TL;DR
+
+1. In Claude Code, run `claude mcp add` with the full path of the program after `--`.
+2. In Claude Desktop, open **Settings > Developer > Edit Config** and add the server to the JSON.
+3. Quit Claude Desktop completely and open it again.
+4. Check it with `claude mcp list`.
 
 ## Claude Code
 
@@ -20,8 +25,7 @@ claude mcp add pbrokkr --env PYTHONPATH=/opt/PBRGenerator -- /opt/PBRGenerator/.
 
 :::
 
-By default the server is added for you in the current project. Add `--scope user` to have it in every project, or
-`--scope project` to write it to a `.mcp.json` file that the whole team shares.
+By default the server is added for you in the current project. Add `--scope user` to have it in every project, or `--scope project` to write it to a `.mcp.json` file that the whole team shares.
 
 Check it:
 
@@ -71,3 +75,17 @@ In JSON, each backslash of a Windows path is written twice.
 ## Try it
 
 > List the PBrokkR presets, then show me a lit preview of `proc_bubbles`.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| The server does not start | The path of the program is wrong or not complete | Use the full path; in JSON, write each backslash twice |
+| `No module named pbrgen` | `PYTHONPATH` is missing or points to another folder (source code only) | Set it to the folder of the checkout |
+| The agent does not show the tools | It reads its settings only when it starts | Close it completely and open it again |
+
+## Related
+
+- [MCP server for AI agents](index.md)
+- [Tool reference](tools.md)
+- [Any stdio client](generic.md)

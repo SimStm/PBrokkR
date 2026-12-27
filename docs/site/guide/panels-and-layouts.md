@@ -2,6 +2,14 @@
 
 The window is made of panels that you arrange like in a desktop program.
 
+## TL;DR
+
+1. Drag a tab to move its panel; the blue area shows where it will land.
+2. Drag the border between two panels to resize them.
+3. Double-click a tab to see one panel alone, and again to go back.
+4. Bring back a closed panel in **View > Panels**.
+5. Keep an arrangement with **View > Layout > Save layout as…**.
+
 ## Moving things
 
 | To do this | Do this |
@@ -37,8 +45,7 @@ The arrangement is remembered when you close the app.
 
 It now appears in **View > Layout** and in the command palette. **Manage layouts…** renames and deletes them.
 
-A layout is a small JSON file in the `layouts` folder of your library. **Export layout…** writes the current one to
-any folder; **Import layout…** reads one from any folder, so a layout can be copied to another computer or shared.
+A layout is a small JSON file in the `layouts` folder of your library. **Export layout…** writes the current one to any folder; **Import layout…** reads one from any folder, so a layout can be copied to another computer or shared.
 
 ```json
 {
@@ -49,5 +56,16 @@ any folder; **Import layout…** reads one from any folder, so a layout can be c
 }
 ```
 
-A file that names panels that do not exist, or that was written by a newer version, is refused with a message that
-says why; your current layout is left as it was.
+A file that names panels that do not exist, or that was written by a newer version, is refused with a message that says why; your current layout is left as it was.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| A panel is gone | It was closed, or another one is shown alone | **View > Panels**, or double-click the tab that fills the window |
+| A layout file is refused | It names a panel that does not exist, or a newer version wrote it | Read the message, then update PBrokkR or export the layout again |
+
+## Related
+
+- [Tour of the app](tour.md)
+- [Library and files](library.md)

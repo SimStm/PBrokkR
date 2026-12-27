@@ -9,8 +9,8 @@
   "scripts": {
     "check": "node scripts/check-locales.mjs",
     "predocs:build": "npm run check",
-    "docs:dev": "node scripts/content.mjs && astro dev",
-    "docs:build": "node scripts/content.mjs && astro build",
+    "docs:dev": "node scripts/prepare.mjs && astro dev",
+    "docs:build": "node scripts/prepare.mjs && astro build",
     "docs:preview": "astro preview",
     "build:forge": "npm run docs:build"
   },

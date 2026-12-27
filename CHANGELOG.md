@@ -17,6 +17,7 @@ Deep detail lives in OKF bundles under `knowledge/changes/<yyyy-MM-dd>/<feature-
 
 ### Changed
 
+- The documentation is easier to scan: every page starts with a highlighted TL;DR, guides end with troubleshooting, and each group of parameters has its own page. ([docs-tldr-and-parameter-pages](knowledge/changes/2026-12-27/docs-tldr-and-parameter-pages/README.md))
 - Release notes and the CHANGELOG are easier to read: no line breaks inside a paragraph, and no internal links in the releases. ([changelog-one-line](knowledge/changes/2026-12-25/changelog-one-line/README.md))
 - The look follows the other Forge apps: same sizes, rounded panels, sentence-case titles. ([forge-look-welcome-areas](knowledge/changes/2026-12-22/forge-look-welcome-areas/README.md))
 - The built-in layout "Default" is now called "Complete". ([forge-look-welcome-areas](knowledge/changes/2026-12-22/forge-look-welcome-areas/README.md))

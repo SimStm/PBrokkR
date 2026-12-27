@@ -1,7 +1,13 @@
 # Working with other Forge apps
 
-PBrokkR is one of the SIMSDEV Forge apps. Other Forge apps, such as **AskrGarden** (the tree generator), use PBrokkR
-to make textures. They find it by themselves, whether you **installed** PBrokkR or run it **from its source folder**.
+PBrokkR is one of the SIMSDEV Forge apps. Other Forge apps, such as **AskrGarden** (the tree generator), use PBrokkR to make textures. They find it by themselves, whether you **installed** PBrokkR or run it **from its source folder**.
+
+## TL;DR
+
+1. Install PBrokkR, or set up its source folder.
+2. Open it once, or run `pbrokkr-cli --version`.
+3. Open the other app: it finds PBrokkR by itself.
+4. If it does not, choose the folder in the **Preferences** of that app.
 
 ## How other apps find PBrokkR
 
@@ -15,13 +21,11 @@ Every time PBrokkR runs (the window, `pbrokkr-cli` or the MCP server), it writes
 
 So the simplest way is:
 
-1. Install PBrokkR (or set up its source folder, see [From the source code](/guide/source)).
+1. Install PBrokkR (or set up its source folder, see [From the source code](../guide/source.md)).
 2. Open it once, or run `pbrokkr-cli --version`.
 3. Open the other app: it now finds PBrokkR.
 
-When that file is missing, the other apps also look for `pbrokkr-cli` on the PATH, in the usual install folders
-(`%LOCALAPPDATA%\Programs\PBrokkR`, `%ProgramFiles%\PBrokkR`, `/Applications/PBrokkR.app`) and in a `PBRGenerator`
-folder beside their own source folder.
+When that file is missing, the other apps also look for `pbrokkr-cli` on the PATH, in the usual install folders (`%LOCALAPPDATA%\Programs\PBrokkR`, `%ProgramFiles%\PBrokkR`, `/Applications/PBrokkR.app`) and in a `PBRGenerator` folder beside their own source folder.
 
 ## Pointing an app at PBrokkR by hand
 
@@ -32,8 +36,7 @@ You can always choose the folder yourself (in AskrGarden: **Preferences**, PBrok
 | The installed program | `%LOCALAPPDATA%\Programs\PBrokkR` (Windows) or `/Applications/PBrokkR.app` (macOS) | `pbrokkr.exe` and `pbrokkr-cli.exe` |
 | The source folder | the `PBRGenerator` checkout | the `pbrgen` package and its `.venv` |
 
-You may also pick `pbrokkr-cli.exe` itself. A source folder needs its `.venv` (see the README); without it the app
-says so.
+You may also pick `pbrokkr-cli.exe` itself. A source folder needs its `.venv` (see the README); without it the app says so.
 
 ## The Forge app contract
 
@@ -46,5 +49,18 @@ pbrokkr-cli call generate --args "{\"input\": \"C:/photos/rock.jpg\", \"preset\"
 pbrokkr-cli call generate --args @run.json               # the arguments from a file
 ```
 
-The features are the [MCP tools](/mcp/tools): same names, same arguments. A feature that fails prints
-`{"error": "...", "status": 400}` and exits with code 1.
+The features are the [MCP tools](../mcp/tools.md): same names, same arguments. A feature that fails prints `{"error": "...", "status": 400}` and exits with code 1.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| The other app does not find PBrokkR | PBrokkR never ran on this computer, or was moved | Open it once, or choose the folder by hand |
+| A source folder is refused | It has no `.venv` | See [From the source code](../guide/source.md) |
+| A call exits with code 1 | The feature failed | Read `error` in the JSON it prints |
+
+## Related
+
+- [Texture pack (.pbrpack)](texture-pack.md)
+- [Tool reference](../mcp/tools.md)
+- [From the source code](../guide/source.md)

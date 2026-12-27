@@ -1,17 +1,22 @@
 # Seu primeiro material
 
-Dez minutos, de uma foto até os arquivos na sua engine. Abra o app primeiro ([Instalar e executar](/pt-BR/guide/install)).
+Dez minutos, de uma foto até os arquivos na sua engine. Abra o app primeiro ([Instalar e executar](./install.md)).
+
+## TL;DR
+
+1. Solte uma imagem em **1 · Entrada** e confira o tipo que o PBrokkR adivinhou.
+2. Na **Visualização 3D**, ajuste a repetição para 2 ou 3 e procure uma emenda.
+3. Em **2 · Ajustes**, mude primeiro a **Profundidade do relevo**; ligue **Tornar repetível** se aparecer uma emenda.
+4. Salve com `Ctrl+S`.
+5. Em **3 · Exportar**, escolha a engine e aperte **Exportar em resolução final** (`Ctrl+E`).
 
 ## 1. Dê uma imagem a ele
 
 Vá ao painel **1 · Entrada** e solte uma imagem nele, ou use **Arquivo > Abrir imagem…** (`Ctrl+O`).
 
-O PBrokkR olha a imagem e adivinha o que ela é: um **mapa de altura** (cinza, branco é alto), uma **foto** ou um
-**mapa de normal** (aquele azul-arroxeado). O palpite aparece como um cartão selecionado. Se estiver errado, clique no
-cartão certo.
+O PBrokkR olha a imagem e adivinha o que ela é: um **mapa de altura** (cinza, branco é alto), uma **foto** ou um **mapa de normal** (aquele azul-arroxeado). O palpite aparece como um cartão selecionado. Se estiver errado, clique no cartão certo.
 
-Sem imagem à mão? Clique no cartão **Gerar (procedural)** e você recebe uma altura feita do nada. Veja
-[Alturas procedurais](/pt-BR/inputs/procedural).
+Sem imagem à mão? Clique no cartão **Gerar (procedural)** e você recebe uma altura feita do nada. Veja [Alturas procedurais](../inputs/procedural.md).
 
 Observe o relevo mudar no plano e a luz percorrer a esfera. Compare os reflexos nas bordas das pedras.
 
@@ -22,8 +27,7 @@ Observe o relevo mudar no plano e a luz percorrer a esfera. Compare os reflexos 
 A **Visualização 3D** mostra o material em um plano, iluminado por uma luz que você pode mover.
 
 - Arraste para girar a vista, use a roda para dar zoom e `Shift` + arrastar para mover a luz.
-- **Malha e repetição** muda a forma (plano, esfera, cubo, cilindro) e quantas vezes a textura se repete. Coloque 2
-  ou 3 repetições: é assim que você enxerga uma emenda.
+- **Malha e repetição** muda a forma (plano, esfera, cubo, cilindro) e quantas vezes a textura se repete. Coloque 2 ou 3 repetições: é assim que você enxerga uma emenda.
 
 O painel **Mapas**, à direita, mostra todos os mapas. Clique em um para vê-lo grande.
 
@@ -33,16 +37,13 @@ Abra **2 · Ajustes**. No modo **Simples** há oito controles, cada um com o nom
 
 ![Três valores do controle de profundidade do relevo](/images/cmp_macro_relief_depth.jpg)
 
-Comece por **Profundidade do relevo**, depois **Grão fino × formas grandes**. Se a textura mostra uma emenda quando
-se repete, ligue **Tornar repetível**. Cada controle é explicado em [Modo simples](/pt-BR/maps/simple-mode).
+Comece por **Profundidade do relevo**, depois **Grão fino × formas grandes**. Se a textura mostra uma emenda quando se repete, ligue **Tornar repetível**. Cada controle é explicado em [Modo simples](../maps/simple-mode.md).
 
-Precisa de mais? Troque para **Avançado** no topo: todos os parâmetros estão lá, cada um com um botão `?` que o
-explica.
+Precisa de mais? Troque para **Avançado** no topo: todos os parâmetros estão lá, cada um com um botão `?` que o explica.
 
 ## 4. Salve
 
-**Arquivo > Salvar material** (`Ctrl+S`) pede um nome e uma categoria, e guarda o material na sua biblioteca com uma
-miniatura. Ele aparece no painel **Biblioteca**, e você pode abri-lo de novo quando quiser com um duplo clique.
+**Arquivo > Salvar material** (`Ctrl+S`) pede um nome e uma categoria, e guarda o material na sua biblioteca com uma miniatura. Ele aparece no painel **Biblioteca**, e você pode abri-lo de novo quando quiser com um duplo clique.
 
 ![A janela de salvar: nome, categoria com sugestões e o lugar onde o arquivo vai ficar](/images/app_save_material.jpg)
 
@@ -56,11 +57,9 @@ Abra **3 · Exportar**.
 
 ![O painel de exportação com o perfil do Unreal Engine 5 e a lista de arquivos](/images/app_export_profiles.jpg)
 
-Os arquivos vão para `exports/<nome>` na sua biblioteca, a menos que você escolha outra pasta. Junto dos mapas você
-recebe `*_IMPORT_NOTES.md`, que explica como configurar cada textura naquela engine.
+Os arquivos vão para `exports/<nome>` na sua biblioteca, a menos que você escolha outra pasta. Junto dos mapas você recebe `*_IMPORT_NOTES.md`, que explica como configurar cada textura naquela engine.
 
-O botão de exportar fica cinza depois de uma exportação e continua cinza até você mudar alguma coisa: não há nada
-novo para gravar.
+O botão de exportar fica cinza depois de uma exportação e continua cinza até você mudar alguma coisa: não há nada novo para gravar.
 
 ## A mesma coisa na linha de comando
 
@@ -69,3 +68,19 @@ novo para gravar.
 ```powershell
 pbrokkr-cli generate rock.jpg -p photo_rock --macro relief_depth=1.4 --profile unreal -o out\rock
 ```
+
+## Solução de problemas
+
+| O que você vê | Por quê | Solução |
+| --- | --- | --- |
+| O relevo parece do avesso | Escuro significa alto na sua imagem, ou um mapa de normal foi lido na convenção errada | Ligue **Inverter relevo**, ou mude `input_normal_convention` |
+| Há uma linha onde a textura se repete | A entrada não repete sem emenda | Ligue **Tornar repetível** |
+| A superfície mostra degraus | A altura é uma imagem de 8 bits | Use um PNG de 16 bits, ou aumente `height_dequantize_blur` para cerca de 0.5 |
+| O botão de exportar está cinza | Nada mudou desde a última exportação | Mude algo, ou use os arquivos que já estão lá |
+
+## Relacionados
+
+- [Modo simples (macros)](../maps/simple-mode.md)
+- [Fazendo a textura repetir](../inputs/seamless.md)
+- [Perfis de engine](../export/profiles.md)
+- [Biblioteca e arquivos](library.md)

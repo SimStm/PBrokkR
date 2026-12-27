@@ -116,8 +116,10 @@ These are enforced by tests or by the rules in `knowledge/rules/`:
   smoke test); areas, welcome window, notices, draft and Preferences tabs follow the `forge-boilerplate` repository. See
   `knowledge/product/desktop-shell.md`.
 - **One browser at a time, never the user's library.** See `knowledge/rules/browser-tests.md`.
-- **Generated docs pages are not edited by hand.** `docs/site/reference/params.md`, `reference/cli.md` and
+- **Generated docs pages are not edited by hand.** `docs/site/reference/params.md`, `params/*.md`, `reference/cli.md` and
   `mcp/tools.md` (both languages) come from `scripts/docs_reference.py` (`tests/test_docs.py`).
+- **One layout for every docs page.** Introduction, highlighted `## TL;DR`, the content, `## Troubleshooting`,
+  `## Related`. `npm run check` in `docs/site` enforces it. See `knowledge/product/docs-site.md`.
 - **Nothing is installed on C:.** The venv and the pip cache live inside the repo. See
   `knowledge/rules/local-environment.md`.
 

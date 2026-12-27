@@ -1,6 +1,16 @@
 # Tour of the app
 
+The window has the steps, the 3D preview, the maps and your library. This page says what each part is for.
+
 ![The app in English](/images/app_english.jpg)
+
+## TL;DR
+
+1. Follow the panels in order: **1 · Input**, **2 · Adjust** and **3 · Export**.
+2. Judge the result in the **3D preview**, and each map in **Maps**.
+3. Stay in **Simple** for eight controls, or choose **Advanced** for every parameter.
+4. Press `Ctrl+K` and type to find any command.
+5. Click the `?` of a parameter to read what it does.
 
 ## Top bar
 
@@ -14,9 +24,7 @@
 | **EN** / **PT** | Switches the language of the interface and of the parameter help. |
 | **Export** | Writes the files (`Ctrl+E`). |
 
-**File > Copy the command line (CLI)** copies the command that gives the same result. **File > Preferences**
-(`Ctrl+,`) sets the library folder, the language and the adjustment mode; **Help** has the shortcuts (`F1`), **Leave
-your feedback** and **About**.
+**File > Copy the command line (CLI)** copies the command that gives the same result. **File > Preferences** (`Ctrl+,`) sets the library folder, the language and the adjustment mode; **Help** has the shortcuts (`F1`), **Leave your feedback** and **About**.
 
 ## The panels
 
@@ -30,14 +38,13 @@ your feedback** and **About**.
 | **Library** | Your saved materials by category, and the bundled examples. |
 | **Log** | What the last export wrote, timings of each stage, and warnings about the input. |
 
-Panels can be moved, resized, stacked as tabs and closed: see [Panels and layouts](/guide/panels-and-layouts).
+Panels can be moved, resized, stacked as tabs and closed: see [Panels and layouts](./panels-and-layouts.md).
 
 ## The command palette
 
 ![The command palette](/images/app_command_palette.jpg)
 
-Press `Ctrl+K`, type part of a command name ("exp", "layout", "sphere"), and press `Enter`. Each line shows the
-shortcut when there is one, so the palette is also where you learn them.
+Press `Ctrl+K`, type part of a command name ("exp", "layout", "sphere"), and press `Enter`. Each line shows the shortcut when there is one, so the palette is also where you learn them.
 
 ## Keyboard shortcuts
 
@@ -55,12 +62,25 @@ shortcut when there is one, so the palette is also where you learn them.
 
 ## Help on every parameter
 
-In Advanced mode each parameter has a `?` button. It opens a short explanation, a practical tip, the typical range and
-the maps the parameter changes. The texts are the same as in [Parameters](/reference/params) and in `pbrokkr-cli params`.
+In Advanced mode each parameter has a `?` button. It opens a short explanation, a practical tip, the typical range and the maps the parameter changes. The texts are the same as in [Parameters](../reference/params.md) and in `pbrokkr-cli params`.
 
 ![Advanced mode with the help of the normal strength open](/images/app_advanced_help.jpg)
 
 ## The address bar keeps the state
 
-Mode, language, mesh, tiling, preset and macro values are kept in the URL. Reload the page and you are where you
-were; copy the address to come back to the same view later.
+Mode, language, mesh, tiling, preset and macro values are kept in the URL. Reload the page and you are where you were; copy the address to come back to the same view later.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| A panel is not there | It was closed | **View > Panels** |
+| A photo parameter has no effect | The input is not a photo | Choose the right kind in **1 · Input** |
+| An export looks wrong | The input may have a problem | Read the warnings in **Log** |
+
+## Related
+
+- [Your first material](first-material.md)
+- [Panels and layouts](panels-and-layouts.md)
+- [Simple mode (macros)](../maps/simple-mode.md)
+- [Advanced mode](../maps/advanced-mode.md)
