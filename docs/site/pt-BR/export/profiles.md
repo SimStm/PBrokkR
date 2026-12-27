@@ -27,7 +27,7 @@ Toda exportação com perfil inclui `<prefixo>_IMPORT_NOTES.md`: para cada arqui
 
 ## Vendo os arquivos do perfil
 
-No painel **Mapas**, troque de **Mapas do pipeline** para **Arquivos do perfil** para ver os arquivos como serão gravados, com os canais empacotados.
+No painel **Mapas** da área Material (`1`), troque de **Mapas do pipeline** para **Arquivos do perfil** para ver os arquivos como serão gravados, com os canais empacotados.
 
 ## Linha de comando
 

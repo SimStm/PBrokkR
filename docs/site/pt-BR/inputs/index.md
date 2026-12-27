@@ -29,7 +29,7 @@ pbrokkr-cli generate wall.jpg --kind photo -p photo_rock -o out\wall
 
 ## Mapa de altura
 
-Um PNG de 16 bits dá o resultado mais suave. Uma altura de 8 bits tem só 256 níveis, o que aparece como degraus no mapa de normal. O PBrokkR avisa no painel **Registro**, e você pode esconder os degraus com `height_dequantize_blur` (cerca de 0.5).
+Um PNG de 16 bits dá o resultado mais suave. Uma altura de 8 bits tem só 256 níveis, o que aparece como degraus no mapa de normal. O PBrokkR avisa na visualização 3D e abaixo dos mapas, onde **Aplicar sugestão** esconde os degraus com `height_dequantize_blur` (cerca de 0.5).
 
 Se na sua imagem o escuro significa alto (buracos desenhados em branco, por exemplo), ligue **Inverter relevo**.
 

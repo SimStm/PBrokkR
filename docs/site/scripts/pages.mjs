@@ -3,7 +3,7 @@
 export const app = { name: 'PBrokkR', site: 'https://forge.sims.dev.br', base: '/pbrokkr/docs/' };
 
 export const groups = [
-    { label: 'Getting started', pt: 'Primeiros passos', pages: ['guide/index', 'guide/install', 'guide/source', 'guide/first-material', 'guide/tour', 'guide/panels-and-layouts', 'guide/library'] },
+    { label: 'Getting started', pt: 'Primeiros passos', pages: ['guide/index', 'guide/install', 'guide/source', 'guide/first-material', 'guide/welcome', 'guide/tour', 'guide/library', 'guide/panels-and-layouts', 'guide/preferences'] },
     { label: 'Inputs', pt: 'Entradas', pages: ['inputs/index', 'inputs/seamless', 'inputs/procedural'] },
     { label: 'Maps', pt: 'Mapas', pages: ['maps/index', 'maps/simple-mode', 'maps/advanced-mode', 'maps/physical-scale'] },
     { label: 'Export', pt: 'Exportação', pages: ['export/index', 'export/profiles', 'export/files', 'export/texture-pack', 'export/forge-apps'] },

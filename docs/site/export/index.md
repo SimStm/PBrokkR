@@ -6,7 +6,7 @@ Exporting writes the maps at full resolution, with the names and packing your ta
 
 ## TL;DR
 
-1. Open **3 · Export** and choose the engine, or *Standalone* for loose maps.
+1. Press `3` for the **Export** area and choose the engine, or *Standalone* for loose maps.
 2. Set the size, the file prefix and the folder.
 3. Check the list **Files to be written**.
 4. Press **Export full resolution** (`Ctrl+E`).

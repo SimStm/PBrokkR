@@ -4,19 +4,19 @@ Dez minutos, de uma foto até os arquivos na sua engine. Abra o app primeiro ([I
 
 ## TL;DR
 
-1. Solte uma imagem em **1 · Entrada** e confira o tipo que o PBrokkR adivinhou.
+1. Clique em **Abrir uma imagem** na janela de boas-vindas e confira o tipo que o PBrokkR adivinhou.
 2. Na **Visualização 3D**, ajuste a repetição para 2 ou 3 e procure uma emenda.
 3. Em **2 · Ajustes**, mude primeiro a **Profundidade do relevo**; ligue **Tornar repetível** se aparecer uma emenda.
 4. Salve com `Ctrl+S`.
-5. Em **3 · Exportar**, escolha a engine e aperte **Exportar em resolução final** (`Ctrl+E`).
+5. Pressione `3` para ir à área **Exportar**, escolha a engine e aperte **Exportar em resolução final** (`Ctrl+E`).
 
 ## 1. Dê uma imagem a ele
 
-Vá ao painel **1 · Entrada** e solte uma imagem nele, ou use **Arquivo > Abrir imagem…** (`Ctrl+O`).
+O app abre com a [janela de boas-vindas](welcome.md): clique em **Abrir uma imagem** e escolha uma. Depois disso, solte uma imagem em qualquer lugar da janela ou use **Arquivo > Abrir imagem…** (`Ctrl+O`).
 
-O PBrokkR olha a imagem e adivinha o que ela é: um **mapa de altura** (cinza, branco é alto), uma **foto** ou um **mapa de normal** (aquele azul-arroxeado). O palpite aparece como um cartão selecionado. Se estiver errado, clique no cartão certo.
+O PBrokkR mostra o painel **1 · Entrada**, olha a imagem e adivinha o que ela é: um **mapa de altura** (cinza, branco é alto), uma **foto** ou um **mapa de normal** (aquele azul-arroxeado). O palpite aparece como um cartão selecionado. Se estiver errado, clique no cartão certo.
 
-Sem imagem à mão? Clique no cartão **Gerar (procedural)** e você recebe uma altura feita do nada. Veja [Alturas procedurais](../inputs/procedural.md).
+Sem imagem à mão? Clique em **Começar sem imagem** na janela de boas-vindas, ou no cartão **Gerar (procedural)**, e você recebe uma altura feita do nada. Veja [Alturas procedurais](../inputs/procedural.md).
 
 Observe o relevo mudar no plano e a luz percorrer a esfera. Compare os reflexos nas bordas das pedras.
 
@@ -43,13 +43,15 @@ Precisa de mais? Troque para **Avançado** no topo: todos os parâmetros estão 
 
 ## 4. Salve
 
-**Arquivo > Salvar material** (`Ctrl+S`) pede um nome e uma categoria, e guarda o material na sua biblioteca com uma miniatura. Ele aparece no painel **Biblioteca**, e você pode abri-lo de novo quando quiser com um duplo clique.
+**Arquivo > Salvar material** (`Ctrl+S`) pede um nome e uma categoria, e guarda o material na sua biblioteca com uma miniatura. Pressione `2` para vê-lo na área **Biblioteca**; clique no cartão dele para abri-lo de novo.
+
+Enquanto você não salva, a barra de título mostra **não salvo** e o PBrokkR guarda um [rascunho automático](welcome.md), então fechar a janela sem querer não perde o trabalho.
 
 ![A janela de salvar: nome, categoria com sugestões e o lugar onde o arquivo vai ficar](/images/app_save_material.jpg)
 
 ## 5. Exporte
 
-Abra **3 · Exportar**.
+Pressione `3` ou clique em **Exportar** ao lado de **Biblioteca** na barra superior para ir à área Exportar.
 
 1. Escolha a **Engine / destino**: Unity URP, Unity HDRP, Unreal Engine 5, Godot 4, ou *Standalone* para mapas soltos.
 2. Confira a lista **Arquivos que serão gravados**.

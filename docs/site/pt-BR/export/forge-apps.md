@@ -38,6 +38,10 @@ Você sempre pode escolher a pasta (no AskrGarden: **Preferências**, pasta do P
 
 Também pode escolher o próprio `pbrokkr-cli.exe`. A pasta do código precisa do `.venv` (veja o README); sem ele, o app avisa.
 
+## Vendo os outros apps pelo PBrokkR
+
+**Arquivo > Preferências… > Apps do Forge** lista os outros apps do Forge que o PBrokkR achou neste computador, como o AskrGarden e o YmirLand. O PBrokkR procura nos mesmos lugares citados acima. **Ligar uma pasta…** aponta para um app em uma pasta fora do comum, instalado ou em código-fonte, e **Conferir versões** pergunta a cada app qual é a versão dele.
+
 ## O contrato dos apps do Forge
 
 Os outros apps falam com o PBrokkR só pela linha de comando, com JSON na entrada e na saída:
@@ -61,6 +65,7 @@ As features são as [tools do MCP](../mcp/tools.md): mesmos nomes, mesmos argume
 
 ## Relacionados
 
+- [Preferências](../guide/preferences.md)
 - [Pacote de textura (.pbrpack)](texture-pack.md)
 - [Referência das ferramentas](../mcp/tools.md)
 - [A partir do código-fonte](../guide/source.md)

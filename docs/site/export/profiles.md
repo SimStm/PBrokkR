@@ -27,7 +27,7 @@ Every profile export includes `<prefix>_IMPORT_NOTES.md`: for each file, whether
 
 ## Seeing the profile's files
 
-In the **Maps** panel, switch from **Pipeline maps** to **Profile files** to see the files as they will be written, packed channels included.
+In the **Maps** panel of the Material area (`1`), switch from **Pipeline maps** to **Profile files** to see the files as they will be written, packed channels included.
 
 ## Command line
 

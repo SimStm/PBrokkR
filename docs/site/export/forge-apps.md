@@ -38,6 +38,10 @@ You can always choose the folder yourself (in AskrGarden: **Preferences**, PBrok
 
 You may also pick `pbrokkr-cli.exe` itself. A source folder needs its `.venv` (see the README); without it the app says so.
 
+## Seeing the other apps from PBrokkR
+
+**File > Preferences… > Forge apps** lists the other Forge apps that PBrokkR found on this computer, such as AskrGarden and YmirLand. PBrokkR looks in the same places as above. **Link a folder…** points it at an app in an unusual folder, installed or from source, and **Check versions** asks each app which version it is.
+
 ## The Forge app contract
 
 Other apps talk to PBrokkR only through its command line, with JSON in and out:
@@ -61,6 +65,7 @@ The features are the [MCP tools](../mcp/tools.md): same names, same arguments. A
 
 ## Related
 
+- [Preferences](../guide/preferences.md)
 - [Texture pack (.pbrpack)](texture-pack.md)
 - [Tool reference](../mcp/tools.md)
 - [From the source code](../guide/source.md)

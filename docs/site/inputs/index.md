@@ -29,7 +29,7 @@ pbrokkr-cli generate wall.jpg --kind photo -p photo_rock -o out\wall
 
 ## Height map
 
-A 16-bit PNG gives the smoothest result. An 8-bit height has only 256 levels, which shows as terraces in the normal map; PBrokkR warns about it in the **Log** panel and you can hide the steps with `height_dequantize_blur` (about 0.5).
+A 16-bit PNG gives the smoothest result. An 8-bit height has only 256 levels, which shows as terraces in the normal map; PBrokkR warns about it on the 3D preview and below the maps, where **Apply suggestion** hides the steps with `height_dequantize_blur` (about 0.5).
 
 If dark means high in your image (holes drawn in white, for example), turn on **Invert relief**.
 

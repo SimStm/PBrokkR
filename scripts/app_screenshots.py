@@ -4,9 +4,10 @@ Starts the server in-process, uploads each case's image through the API (procedu
 with URL options (?upload=, ?preset=, ?mode=, ?lang=, ?profile=, ?m_<macro>=, ?help=, ?panel=) and lets the
 browser's --screenshot capture it. Writes JPG (quality 85, at most 1600 px wide) to
 Driver2Driving/Captures/pbrgen/ui_v2/, a PNG copy to out/app/screenshots/, and with --docs the README images in
-docs/images/ (each kept under 300 KB).
+docs/images/ (each kept under 300 KB). The interface is in English in every case: one picture serves the pages in both
+languages. --only takes case names, to redo some of them.
 
-    .venv/Scripts/python scripts/app_screenshots.py [--docs]
+    .venv/Scripts/python scripts/app_screenshots.py [--docs] [--only welcome,library_light]
 """
 import io as std_io
 import json
@@ -37,38 +38,38 @@ DOCS_MAX_BYTES = 290 * 1000  # "under 300 KB" in both KB and KiB
 # name, input (None = procedural), preset, view options, window size, crop box (None = whole), README file name
 CASES = [
     ("simple_rock_photo", ROCK, "photo_rock",
-     "area=material&show=adjust&mode=simple&lang=pt&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20",
+     "area=material&show=adjust&mode=simple&lang=en&m_relief_depth=1.4&m_crevices=0.8&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_simple_rock_photo.jpg"),
     ("advanced_help_popover", ROCK, "photo_rock",
-     "area=material&show=adjust&mode=advanced&lang=pt&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere"
+     "area=material&show=adjust&mode=advanced&lang=en&m_relief_depth=1.4&help=normal_strength&panel=light&mesh=sphere"
      "&tiling=2&az=150&el=30", (1600, 900), None, "app_advanced_help.jpg"),
     ("simple_foam_mat", FOAM, "foam_mat",
-     "area=material&show=adjust&mode=simple&lang=pt&panel=mesh&mesh=plane&tiling=2&az=120&el=18",
+     "area=material&show=adjust&mode=simple&lang=en&panel=mesh&mesh=plane&tiling=2&az=120&el=18",
      (1600, 900), None, "app_simple_foam_mat.jpg"),
     ("procedural_foam_mix", None, "proc_foam_mix",
-     "area=material&show=input&mode=simple&lang=pt&mesh=plane&tiling=2&az=140&el=22",
+     "area=material&show=input&mode=simple&lang=en&mesh=plane&tiling=2&az=140&el=22",
      (1600, 900), None, "app_procedural_card.jpg"),
     ("export_engine_profile", ROCK, "photo_rock",
-     "area=export&mode=simple&lang=pt&profile=unreal&mesh=plane&az=150&el=20",
+     "area=export&mode=simple&lang=en&profile=unreal&mesh=plane&az=150&el=20",
      (1600, 1100), None, "app_export_profiles.jpg"),
-    ("layout_classic", ROCK, "photo_rock", "layout=classic&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20",
+    ("layout_classic", ROCK, "photo_rock", "layout=classic&mode=simple&lang=en&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_layout_classic.jpg"),
-    ("layout_compare", ROCK, "photo_rock", "layout=compare&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20",
+    ("layout_compare", ROCK, "photo_rock", "layout=compare&mode=simple&lang=en&mesh=plane&tiling=2&az=150&el=20",
      (1600, 900), None, "app_layout_compare.jpg"),
     ("command_palette", ROCK, "photo_rock",
-     "area=material&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=palette",
+     "area=material&show=adjust&mode=simple&lang=en&mesh=plane&tiling=2&az=150&el=20&cmd=palette",
      (1600, 900), None, "app_command_palette.jpg"),
     ("save_material_dialog", ROCK, "photo_rock",
-     "area=material&show=adjust&mode=simple&lang=pt&mesh=plane&tiling=2&az=150&el=20&cmd=saveAs",
+     "area=material&show=adjust&mode=simple&lang=en&mesh=plane&tiling=2&az=150&el=20&cmd=saveAs",
      (1600, 900), None, "app_save_material.jpg"),
     ("english_ui", ROCK, "photo_rock",
      "area=material&show=adjust&mode=simple&lang=en&m_relief_depth=1.4&mesh=sphere&tiling=2&az=150&el=25",
      (1600, 900), None, "app_english.jpg"),
-    ("welcome", ROCK, "photo_rock", "area=material&lang=pt&welcome=1", (1600, 900), None, "app_welcome.jpg"),
-    ("library_light", ROCK, "photo_rock", "area=library&theme=light&lang=pt&mesh=sphere&tiling=2&az=150&el=25",
+    ("welcome", ROCK, "photo_rock", "area=material&lang=en&welcome=1", (1600, 900), None, "app_welcome.jpg"),
+    ("library_light", ROCK, "photo_rock", "area=library&theme=light&lang=en&mesh=sphere&tiling=2&az=150&el=25",
      (1600, 900), None, "app_library_light.jpg"),
-    ("preferences_light", ROCK, "photo_rock", "area=material&theme=light&lang=pt&cmd=preferences",
-     (1600, 900), None, None),
+    ("preferences", ROCK, "photo_rock", "area=material&lang=en&cmd=preferences",
+     (1600, 900), None, "app_preferences.jpg"),
 ]
 # Materials saved into the run's library first, so the Library panel of every screenshot shows real cards.
 LIBRARY = [("rock", "Reef rock", ROCK, "photo_rock"), ("foam", "Foam mat", FOAM, "foam_mat"),
@@ -116,6 +117,11 @@ def save_docs(image, name):
 
 def main(argv):
     docs = "--docs" in argv
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv[:-1] else [case[0] for case in CASES]
+    unknown = set(only) - {case[0] for case in CASES}
+    if unknown:
+        print(f"unknown case: {', '.join(sorted(unknown))}")
+        return 1
     browser = next((b for b in BROWSERS if os.path.isfile(b)), None)
     if not browser:
         print("no Edge or Chrome found")
@@ -141,6 +147,8 @@ def main(argv):
                                              method="POST", headers={"Content-Type": "application/json"})
             urllib.request.urlopen(request, timeout=120).read()
         for name, path, preset, view, window, crop, docs_name in CASES:
+            if name not in only:
+                continue
             upload_part = f"upload={upload(base, path)['id']}&" if path else ""
             url = f"{base}/?{upload_part}preset={preset}&{view}"
             target = os.path.join(png_dir, name + ".png")

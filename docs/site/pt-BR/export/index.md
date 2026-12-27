@@ -6,7 +6,7 @@ Exportar grava os mapas em resolução final, com os nomes e o empacotamento que
 
 ## TL;DR
 
-1. Abra **3 · Exportar** e escolha a engine, ou *Standalone* para mapas soltos.
+1. Pressione `3` para ir à área **Exportar** e escolha a engine, ou *Standalone* para mapas soltos.
 2. Defina o tamanho, o prefixo dos arquivos e a pasta.
 3. Confira a lista **Arquivos que serão gravados**.
 4. Aperte **Exportar em resolução final** (`Ctrl+E`).
